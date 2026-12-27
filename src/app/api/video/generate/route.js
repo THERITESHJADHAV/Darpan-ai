@@ -44,7 +44,8 @@ export async function POST(request) {
           content.beats || [],
           alignedWords,
           durationSec,
-          FPS
+          FPS,
+          narration
         );
 
         return {

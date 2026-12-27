@@ -492,7 +492,7 @@ export const WhiteboardScene = ({ scene }) => {
             const isSpoken = currentSec >= w.startSec && currentSec <= w.endSec + 0.15;
             const isPast = currentSec > w.endSec + 0.15;
             return (
-              <span key={`${w.word}-${chunkStart + idx}`} style={{ fontSize: 32, fontWeight: isSpoken ? 800 : 600, color: isSpoken ? '#1d4ed8' : isPast ? '#1e293b' : '#94a3b8', backgroundColor: isSpoken ? '#dbeafe' : 'transparent', padding: '2px 6px', borderRadius: 8, fontFamily: 'Inter, system-ui, sans-serif' }}>
+              <span key={`${w.word}-${chunkStart + idx}`} style={{ fontSize: 32, fontWeight: isSpoken ? 800 : 600, color: isSpoken ? '#1d4ed8' : isPast ? '#1e293b' : '#94a3b8', backgroundColor: isSpoken ? '#dbeafe' : 'transparent', padding: '2px 6px', borderRadius: 8, fontFamily: 'Inter, system-ui, sans-serif', whiteSpace: 'nowrap' }}>
                 {w.word}
               </span>
             );

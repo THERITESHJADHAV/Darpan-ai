@@ -8,11 +8,21 @@ function hydrateContinuityActors(scenes) {
     const keepIds = scene?.continuity?.keepIds || [];
     const currentActors = scene?.actors || [];
     const currentIds = new Set(currentActors.map((a) => a.id));
+    const hasNewTopTitle = currentActors.some((a) => a.slot === 'top' && a.kind === 'text');
 
+    const hasNewCenterCustomSvg = currentActors.some((a) => a.kind === 'custom-svg' && (!a.slot || a.slot === 'center'));
     const carriedActors = [];
     for (const kid of keepIds) {
       if (!currentIds.has(kid) && actorMemory.has(kid)) {
-        carriedActors.push(actorMemory.get(kid));
+        const mem = actorMemory.get(kid);
+        // Never carry a prior top title if the new scene defines its own top title
+        if (hasNewTopTitle && mem.slot === 'top' && mem.kind === 'text') continue;
+        // Avoid duplicate bottom captions when a carried center custom-svg sits behind a new center custom-svg
+        if (hasNewCenterCustomSvg && mem.kind === 'custom-svg' && (!mem.slot || mem.slot === 'center')) {
+          carriedActors.push({ ...mem, label: '' });
+        } else {
+          carriedActors.push(mem);
+        }
       }
     }
 

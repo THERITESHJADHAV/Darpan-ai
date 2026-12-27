@@ -2,9 +2,46 @@ import React from 'react';
 import { Easing, interpolate } from 'remotion';
 import { PALETTE, SAFE_SVG_ATTRS, SAFE_SVG_TAGS } from '../../lib/storyboard/registry';
 
+function computeSvgPartsBounds(parts) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const expand = (x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+  for (const part of parts || []) {
+    const a = part?.attrs || {};
+    if (part.tag === 'circle') {
+      const cx = Number(a.cx), cy = Number(a.cy), r = Number(a.r || 20);
+      expand(cx - r, cy - r); expand(cx + r, cy + r);
+    } else if (part.tag === 'ellipse') {
+      const cx = Number(a.cx), cy = Number(a.cy), rx = Number(a.rx || 30), ry = Number(a.ry || 20);
+      expand(cx - rx, cy - ry); expand(cx + rx, cy + ry);
+    } else if (part.tag === 'rect') {
+      const x = Number(a.x), y = Number(a.y), w = Number(a.width || 40), h = Number(a.height || 30);
+      expand(x, y); expand(x + w, y + h);
+    } else if (part.tag === 'line') {
+      expand(Number(a.x1), Number(a.y1)); expand(Number(a.x2), Number(a.y2));
+    } else if (part.tag === 'text') {
+      const x = Number(a.x), y = Number(a.y);
+      expand(x - 80, y - 24); expand(x + 80, y + 12);
+    } else if (part.tag === 'path' && typeof a.d === 'string') {
+      const nums = a.d.match(/-?\d+(\.\d+)?/g)?.map(Number) || [];
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        expand(nums[i], nums[i + 1]);
+      }
+    }
+  }
+  if (!Number.isFinite(minX) || maxX <= minX || maxY <= minY) return null;
+  const pad = 28;
+  return `${Math.max(0, Math.floor(minX - pad))} ${Math.max(0, Math.floor(minY - pad))} ${Math.ceil(maxX - minX + pad * 2)} ${Math.ceil(maxY - minY + pad * 2)}`;
+}
+
 export const CustomSvgVisualizer = ({ actor, box, partProgress = {}, highlightedPart = null }) => {
   const parts = actor.data?.svgParts || [];
-  const viewBox = actor.data?.viewBox || '0 0 800 420';
+  const viewBox = computeSvgPartsBounds(parts) || actor.data?.viewBox || '0 0 800 420';
 
   const renderPart = (part, prog) => {
     if (!SAFE_SVG_TAGS.has(part.tag)) return null;

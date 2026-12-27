@@ -26,13 +26,14 @@ const SLOT_CENTERS = {
   'bottom-right': { cx: 1020, cy: 480 },
 };
 
-function clampBox(box) {
+function clampBox(box, hasTopTitle = false) {
+  const minTop = hasTopTitle ? 132 : SAFE_MARGIN;
   const maxW = CANVAS_WIDTH - SAFE_MARGIN * 2;
-  const maxH = CANVAS_HEIGHT - SAFE_MARGIN * 2 - 96; // Reserve bottom strip for single-line kinetic captions
+  const maxH = CANVAS_HEIGHT - minTop - 96; // Reserve bottom strip for single-line kinetic captions
   const width = Math.min(box.width, maxW);
   const height = Math.min(box.height, maxH);
   const x = Math.max(SAFE_MARGIN, Math.min(box.x, CANVAS_WIDTH - SAFE_MARGIN - width));
-  const y = Math.max(SAFE_MARGIN, Math.min(box.y, CANVAS_HEIGHT - SAFE_MARGIN - 96 - height));
+  const y = Math.max(minTop, Math.min(box.y, CANVAS_HEIGHT - 96 - height));
   return { x, y, width, height };
 }
 
@@ -140,7 +141,9 @@ export function computeSceneLayout(actors = []) {
       y = anchor.cy - height / 2;
     }
 
-    let box = clampBox({ x, y, width, height });
+    const isTopTitle = actor.slot === 'top' && actor.kind === 'text';
+    const hasTopTitle = !isTopTitle && actors.some((a) => a.slot === 'top' && a.kind === 'text');
+    let box = clampBox({ x, y, width, height }, hasTopTitle);
 
     // Resolve any overlap with already-placed actors by nudging vertically/horizontally
     let attempts = 0;
@@ -149,7 +152,7 @@ export function computeSceneLayout(actors = []) {
       Object.values(placed).some((other) => boxesOverlap(box, other, 18))
     ) {
       const shiftY = attempts % 2 === 0 ? 52 : -52;
-      box = clampBox({ ...box, y: box.y + shiftY * (Math.floor(attempts / 2) + 1) });
+      box = clampBox({ ...box, y: box.y + shiftY * (Math.floor(attempts / 2) + 1) }, hasTopTitle);
       attempts++;
     }
 

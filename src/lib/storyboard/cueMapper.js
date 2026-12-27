@@ -134,23 +134,44 @@ export function alignNarrationWords(narration, wordTimings, totalDurationSec) {
   return result;
 }
 
-export function mapBeatsToTimeline(beats, wordTimings, totalDurationSec, fps = 30) {
+export function mapBeatsToTimeline(beats, wordTimings, totalDurationSec, fps = 30, narration = '') {
   const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
   let searchIdx = 0;
+
+  // Precompute sentence spans for sentence-level fallback alignment
+  const sentences = String(narration || '')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   return (beats || []).map((beat, idx) => {
     const found = findCueTiming(beat.cue, wordTimings, searchIdx);
     let startSec;
     let endSec;
+    let fallbackReason = null;
 
     if (found) {
       startSec = found.startSec;
       endSec = found.endSec;
       searchIdx = found.startIndex + 1;
     } else {
-      const frac = idx / Math.max(1, beats.length);
-      startSec = frac * Math.max(0.5, totalDurationSec - 1.2);
-      endSec = startSec + 1.0;
+      // Sentence-level alignment fallback before proportional fallback
+      const sentIdx = sentences.findIndex((s) => s.toLowerCase().includes(String(beat.cue || '').toLowerCase()));
+      if (sentIdx !== -1 && sentences.length > 0 && wordTimings.length > 0) {
+        const sentStartFrac = sentIdx / sentences.length;
+        const sentEndFrac = (sentIdx + 1) / sentences.length;
+        startSec = sentStartFrac * Math.max(0.5, totalDurationSec - 0.8);
+        endSec = sentEndFrac * Math.max(0.8, totalDurationSec - 0.5);
+        fallbackReason = `sentence-level-alignment (sentence ${sentIdx + 1}/${sentences.length})`;
+      } else {
+        const frac = idx / Math.max(1, beats.length);
+        startSec = frac * Math.max(0.5, totalDurationSec - 1.2);
+        endSec = startSec + 1.0;
+        fallbackReason = 'proportional-fallback (cue not matched in wordTimings or sentences)';
+      }
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`[cueMapper] Beat "${beat.id || beat.cue}" fallback: ${fallbackReason}`);
+      }
     }
 
     const durSec = Number(beat.durationSec) > 0 ? Number(beat.durationSec) : Math.max(1.1, endSec - startSec + 0.6);
@@ -165,6 +186,7 @@ export function mapBeatsToTimeline(beats, wordTimings, totalDurationSec, fps = 3
       startFrame,
       endFrame,
       matchedCue: Boolean(found),
+      fallbackReason,
     };
   });
 }

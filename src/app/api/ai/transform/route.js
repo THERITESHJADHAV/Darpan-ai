@@ -121,14 +121,16 @@ CRITICAL DESIGN PHILOSOPHY:
 2. **ORGANIC CUSTOM-SVG ILLUSTRATIONS** (viewBox: "0 0 800 420", slot: "center"):
    - Use organic Bezier "<path d='M ... Q ... C ...'>" curves for anatomical/physical silhouettes (e.g., curved leaf cuticle, kidney-bean guard cells around a stomatal pore, irregular mesophyll cells, double-membrane chloroplasts with internal stacked thylakoid grana, vascular bundle-sheath ring).
    - Include 8-14 separately addressable "svgParts" (EVERY part MUST have "id" and "tag": "path" | "ellipse" | "circle" | "rect" | "line" | "text", with at least 6 non-text structural parts and at least 2 organic "<path>" curves):
-     * Outer anatomical/structural contours ("<path>")
-     * Internal organelles / sub-structures ("<path>", "<ellipse>", "<circle>")
-     * Leader lines ("<line>") connecting labels ("tag": "text", fontSize 18-22) cleanly outside or beside structures without overlapping!
+     * Place labels ("tag": "text", fontSize 18-22) OUTSIDE small organelles/structures with a leader "<line>" pointing to the part—NEVER cram a long name inside a small circle!
+     * Keep all SVG coordinates inside x: 40..760, y: 30..390 so nothing clips.
    - Do NOT wrap the whole scene in an outer rectangle! Let the organic illustration breathe on the whiteboard.
 3. **CHRONOLOGICAL SHORT CUES (4-6 BEATS PER SCENE)**:
    - Beat 1 MUST start at the opening phrase of "narration" (so the board is never blank at t=0s).
    - Every "cue" MUST be a SHORT 2-6 word verbatim phrase from "narration", ordered strictly chronologically.
    - Progressively reveal parts ("draw"), animate molecules/signals between parts ("flow" with params: { fromId: "actor.partA", toId: "actor.partB", label: "CO2", color: "#2563eb" }), highlight active structures ("highlight"), and zoom into key details ("zoom").
+4. **VISUAL CONTINUITY ACROSS SCENES**:
+   - NEVER put a "top" title ID in "continuity.keepIds" (each scene has its own single "top" title).
+   - When consecutive scenes explain parts of the same system, keep the main diagram in "continuity.keepIds" rather than resetting the entire board.
 
 EXAMPLE OF A HIGH-QUALITY ORGANIC CUSTOM-SVG SCENE:
 {
