@@ -102,41 +102,102 @@ CRITICAL RULES:
 2. The narration should be natural and engaging, containing as much detail as necessary to explain the scene fully.
 3. The narrations must flow together as a continuous explanation — the first scene introduces, middle scenes explain step-by-step, the last scene concludes.
 
-**VISUAL SPEC RULES (MOST IMPORTANT — FOR VECTOR WHITEBOARD DRAWING):**
-Every scene is rendered on a 1280x720 whiteboard canvas using vector sketch primitives (NOT a raster image).
+**VISUAL SPEC RULES (MOST IMPORTANT — FOR RICH VECTOR WHITEBOARD DIAGRAMS):**
+Every scene is rendered on a 1280x720 whiteboard canvas using vector sketch primitives.
 Provide BOTH a short human-readable "imagePrompt" summary AND a structured "visualSpec" object:
 - Keep "visualSpec.title" to 2-6 words (drawn at top-left y=55).
 - Place all body elements inside safe bounds: x between 70 and 1180, y between 150 and 630.
-- Choose the clearest visual elements for the scene:
-  - "flowchart": {"type": "flowchart", "nodes": [{"id": "n1", "label": "Step 1", "x": 240, "y": 360, "width": 210, "height": 80, "fill": "PASTEL_BLUE"}], "edges": [{"from": "n1", "to": "n2", "from_side": "right", "to_side": "left"}]} (note: node x,y is the CENTER of the node)
-  - "box": {"type": "box", "label": "Short Label", "x": 120, "y": 200, "width": 280, "height": 100, "fill": "PASTEL_YELLOW", "color": "NAVY"} (x,y is top-left)
-  - "circle": {"type": "circle", "label": "Core", "x": 640, "y": 360, "radius": 80, "fill": "PASTEL_GREEN", "color": "GREEN"} (x,y is center)
-  - "arrow": {"type": "arrow", "start": [400, 250], "end": [550, 360], "color": "RED"}
-  - "line": {"type": "line", "start": [100, 480], "end": [1100, 480], "color": "GRAY"}
-  - "math": {"type": "math", "latex": "$E = mc^2$", "x": 420, "y": 260, "font_size": 58, "color": "BLUE"}
-  - "text": {"type": "text", "text": "Concise caption", "x": 120, "y": 540, "font_size": 30, "color": "BLACK"}
-  - "bullets": {"type": "bullets", "items": ["Point 1", "Point 2", "Point 3"], "x": 100, "y": 190, "font_size": 28}
-  - "table": {"type": "table", "headers": ["Col A", "Col B"], "rows": [["Val 1", "Val 2"]], "x": 180, "y": 200}
-  - "barchart": {"type": "barchart", "title": "Comparison", "labels": ["A", "B", "C"], "values": [25, 60, 90], "x": 360, "y": 210, "width": 540, "height": 300}
-- Allowed colors: BLACK, NAVY, BLUE, RED, GREEN, ORANGE, PURPLE, TEAL, GRAY, PASTEL_BLUE, PASTEL_GREEN, PASTEL_ORANGE, PASTEL_PURPLE, PASTEL_RED, PASTEL_YELLOW.
-- Keep node/box labels short (2-5 words) so text fits cleanly inside shapes, and avoid overlapping coordinates!
+- **CONTINUOUS CONTENT-SYNCED VISUALS (CRITICAL):**
+  - Whatever the narrator is speaking MUST be actively drawn on screen in real time.
+  - Order the items in "visualSpec.elements" in the **exact sequence** the narration mentions them (3-5 elements per scene when building a diagram, or a rich flowchart / table / barchart paired with a math or text callout).
+  - Do NOT leave the screen static with only 1 tiny box for a long narration! Break complex ideas into sequential shapes, arrows, equations, and labels so the whiteboard is continuously sketching as the narrator speaks.
+  - Use **"flowchart"** for processes, pipelines, timelines, or cause-and-effect sequences (3-4 connected nodes).
+  - Use **"table"** for comparisons, pros vs cons, roles, or structured breakdowns (2-4 columns, 2-4 rows).
+  - Use **"barchart"** whenever comparing quantities, impact, percentages, growth, or relative levels.
+  - Use **"math"** for formulas, equations, or symbolic rules.
+  - Use **spatial diagrams** combining **"circle"**, **"polygon"** (triangles/pyramids/diamonds/hexagons), **"arrow"**, **"line"**, and **"text"** labels (e.g., cycle diagrams, hub-and-spoke, hierarchies, physical analogies).
+  - Use **"bullets"** sparingly (at most 1-2 scenes, e.g., final takeaways).
 
-Respond with ONLY valid JSON:
+Supported element types:
+- "flowchart": {"type": "flowchart", "nodes": [{"id": "n1", "label": "Step 1", "x": 240, "y": 360, "width": 210, "height": 80, "fill": "PASTEL_BLUE"}], "edges": [{"from": "n1", "to": "n2", "from_side": "right", "to_side": "left"}]} (node x,y is CENTER)
+- "table": {"type": "table", "headers": ["Aspect", "Before", "After"], "rows": [["Speed", "Slow", "Fast"], ["Clarity", "Low", "High"]], "x": 160, "y": 200}
+- "barchart": {"type": "barchart", "title": "Relative Impact", "labels": ["A", "B", "C"], "values": [25, 60, 90], "x": 360, "y": 210, "width": 540, "height": 300}
+- "math": {"type": "math", "latex": "$6CO_2 + 6H_2O \\rightarrow C_6H_{12}O_6 + 6O_2$", "x": 220, "y": 260, "font_size": 44, "color": "BLUE"}
+- "circle": {"type": "circle", "label": "Core", "x": 640, "y": 360, "radius": 80, "fill": "PASTEL_GREEN", "color": "GREEN"} (x,y is CENTER)
+- "polygon": {"type": "polygon", "points": [[640, 170], [440, 520], [840, 520]], "fill": "PASTEL_YELLOW", "color": "ORANGE"}
+- "box": {"type": "box", "label": "Short Label", "x": 120, "y": 200, "width": 260, "height": 95, "fill": "PASTEL_YELLOW", "color": "NAVY"} (x,y is TOP-LEFT)
+- "arrow": {"type": "arrow", "start": [400, 250], "end": [550, 360], "color": "RED"}
+- "line": {"type": "line", "start": [100, 480], "end": [1100, 480], "color": "GRAY"}
+- "text": {"type": "text", "text": "Concise label", "x": 120, "y": 540, "font_size": 28, "color": "BLACK"}
+- "bullets": {"type": "bullets", "items": ["Point 1", "Point 2", "Point 3"], "x": 100, "y": 190, "font_size": 28}
+
+- Allowed colors: BLACK, NAVY, BLUE, RED, GREEN, ORANGE, PURPLE, TEAL, GRAY, PASTEL_BLUE, PASTEL_GREEN, PASTEL_ORANGE, PASTEL_PURPLE, PASTEL_RED, PASTEL_YELLOW.
+- Keep labels short (2-5 words) so text fits cleanly inside shapes, and avoid overlapping coordinates!
+
+Respond with ONLY valid JSON (use diverse visual types like the examples below):
 \`\`\`json
 {
   "title": "A catchy, descriptive title",
   "scenes": [
     {
       "id": "scene-1",
-      "narration": "Short, simple narration sentence here.",
-      "imagePrompt": "Brief summary of the whiteboard diagram for this scene.",
+      "narration": "First, inputs flow through two stages to produce the result.",
+      "imagePrompt": "3-step flowchart showing Input -> Process -> Output",
       "animation": "zoomIn",
       "visualSpec": {
-        "title": "Scene Heading",
+        "title": "How the Process Flows",
         "elements": [
-          { "type": "box", "label": "Input", "x": 140, "y": 260, "width": 240, "height": 90, "fill": "PASTEL_BLUE", "color": "NAVY" },
-          { "type": "arrow", "start": [380, 305], "end": [560, 305], "color": "BLUE" },
-          { "type": "box", "label": "Output", "x": 560, "y": 260, "width": 240, "height": 90, "fill": "PASTEL_GREEN", "color": "GREEN" }
+          {
+            "type": "flowchart",
+            "nodes": [
+              { "id": "n1", "label": "Raw Input", "x": 240, "y": 360, "width": 210, "height": 80, "fill": "PASTEL_BLUE" },
+              { "id": "n2", "label": "Transform", "x": 640, "y": 360, "width": 220, "height": 80, "fill": "PASTEL_ORANGE" },
+              { "id": "n3", "label": "Final Output", "x": 1030, "y": 360, "width": 210, "height": 80, "fill": "PASTEL_GREEN" }
+            ],
+            "edges": [
+              { "from": "n1", "to": "n2", "from_side": "right", "to_side": "left" },
+              { "from": "n2", "to": "n3", "from_side": "right", "to_side": "left" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene-2",
+      "narration": "Comparing the two methods side by side makes the difference obvious.",
+      "imagePrompt": "Comparison table of Old vs New approach",
+      "animation": "panRight",
+      "visualSpec": {
+        "title": "Side-by-Side Comparison",
+        "elements": [
+          {
+            "type": "table",
+            "headers": ["Metric", "Traditional", "Modern"],
+            "rows": [["Speed", "Slow", "Instant"], ["Accuracy", "Medium", "High"]],
+            "x": 180,
+            "y": 210
+          }
+        ]
+      }
+    },
+    {
+      "id": "scene-3",
+      "narration": "Notice how efficiency climbs dramatically across each stage.",
+      "imagePrompt": "Bar chart showing efficiency gains across 3 stages",
+      "animation": "panLeft",
+      "visualSpec": {
+        "title": "Measurable Impact",
+        "elements": [
+          {
+            "type": "barchart",
+            "title": "Efficiency (%)",
+            "labels": ["Stage 1", "Stage 2", "Stage 3"],
+            "values": [25, 58, 92],
+            "x": 360,
+            "y": 200,
+            "width": 560,
+            "height": 330
+          }
         ]
       }
     }
