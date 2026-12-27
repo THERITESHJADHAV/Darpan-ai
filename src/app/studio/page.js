@@ -14,6 +14,7 @@ import styles from './page.module.css';
 
 const experienceTypes = [
   { id: 'story', icon: MonitorPlay, label: 'Whiteboard animation', desc: 'Hand-drawn explainer video', color: '#a78bfa' },
+  { id: 'sketchflow', icon: Wand2, label: '2D Vector SketchFlow Explainer', desc: 'Animated 2D vector explainer video', color: '#8b5cf6' },
   { id: 'quiz', icon: Brain, label: 'Knowledge Quiz', desc: 'Interactive assessments', color: '#34d399' },
   { id: 'landing', icon: Rocket, label: 'Landing Page', desc: 'High-converting pages', color: '#f59e0b' },
   { id: 'presentation', icon: Network, label: 'Mind map', desc: 'Visual concept connection', color: '#60a5fa' },
@@ -49,7 +50,8 @@ function StudioContent() {
     { num: 4, label: 'Preview' },
   ];
 
-  async function handleTransform() {
+  async function handleTransform(overrideType) {
+    const activeType = typeof overrideType === 'string' ? overrideType : selectedType;
     setIsTransforming(true);
     setError('');
     setMindMapData(null);
@@ -59,7 +61,7 @@ function StudioContent() {
         ? `URL: ${url}\n\nPlease create content based on the topic of this URL.`
         : content;
 
-      if (selectedType === 'presentation') {
+      if (activeType === 'presentation') {
         // Mind Map flow
         const res = await fetch('/api/ai/mindmap', {
           method: 'POST',
@@ -83,7 +85,7 @@ function StudioContent() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             content: finalContent,
-            type: selectedType,
+            type: activeType,
           }),
         });
 
@@ -215,7 +217,13 @@ function StudioContent() {
                 <button
                   key={type.id}
                   className={`glass-card ${styles.typeCard} ${selectedType === type.id ? styles.typeSelected : ''}`}
-                  onClick={() => setSelectedType(type.id)}
+                  onClick={() => {
+                    setSelectedType(type.id);
+                    if (type.id === 'sketchflow') {
+                      setStep(3);
+                      handleTransform('sketchflow');
+                    }
+                  }}
                   style={{
                     '--type-color': type.color,
                     ...(selectedType === type.id ? { borderColor: type.color, boxShadow: `0 0 30px ${type.color}30` } : {})
@@ -261,6 +269,8 @@ function StudioContent() {
                 <p className={styles.transformSubtitle}>
                   {selectedType === 'presentation'
                     ? 'AI is mapping your content into an interactive mind map...'
+                    : selectedType === 'sketchflow'
+                    ? 'AI is designing your 2D Vector SketchFlow Explainer video...'
                     : `AI is analyzing your content and crafting an interactive ${selectedType} experience`}
                 </p>
                 <div className={styles.transformSteps}>
