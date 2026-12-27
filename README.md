@@ -1,176 +1,192 @@
-# 🎥 Darpan-ai दर्पण: AI Content-to-Experience Platform
+# Darpan-ai (दर्पण): Content-to-Experience Platform
 
-**Darpan-ai** is a full-stack AI platform that transforms raw text, notes, or topics into synchronized **2D vector whiteboard explainer videos** and **interactive AI mind maps**. Instead of stitching static slides or external raster images, Darpan-ai uses an autonomous storyboarding and vector-sketching pipeline that draws diagrams, flowcharts, tables, bar charts, and math equations stroke-by-stroke in lockstep with voiceover narration.
+**Darpan-ai** is a full-stack AI platform that transforms raw text, notes, URLs, or educational topics into synchronized **2D Vector SketchFlow Explainer videos**, **Whiteboard animations**, and **Interactive AI Mind Maps**.
+
+Instead of static slideshows or generic boxes, Darpan-ai uses a two-stage **Gemini Visual Director** pipeline paired with **word-level audio alignment** (`gTTS` + `faster-whisper`) and a **Remotion React + SVG whiteboard renderer** (`1280×720` @ `30 fps`) so every visual structure, flow packet, chart, and caption animates in lockstep with the spoken narration.
 
 ---
 
-## 🚀 End-to-End Video Generation Architecture
-
-Darpan-ai uses a **Monolithic Vector Whiteboard Pipeline**. The Next.js backend orchestrates AI storyboarding, concurrent voiceover synthesis, vector stroke rendering, and native MP4 concatenation so the frontend plays a single, gap-free `.mp4` stream.
+## End-to-End Video Generation Architecture
 
 ```mermaid
-graph TD
-    A[User Content / Topic] --> B[POST /api/ai/transform]
-    B --> C[Google Gemini Storyboarder]
-    C --> D[Structured Scenes + visualSpec JSON]
-    D --> E[MongoDB Experience Document]
+flowchart TD
+    A["User Input (Text / URL / Notes) in AI Studio"] --> B["Click: 2D Vector SketchFlow Explainer"]
+    B --> C["POST /api/ai/transform"]
 
-    E --> F[POST /api/video/generate]
-    F --> G[Per-Scene Concurrent Workers]
-
-    subgraph Scene Worker
-        G --> H[gTTS Voiceover MP3]
-        H --> I[ffprobe Duration Probe]
-        I --> J[Vector Whiteboard Renderer]
-        D --> J
-        J --> K[Stroke-by-Stroke H.264 + AAC MP4]
+    subgraph Stage1["Stage 1 & 2: Gemini Storyboarding & Validation"]
+        C --> D["prepareContext (chunking > 6000 chars)"]
+        D --> E["generateNarration (multi-scene script)"]
+        E --> F["buildVisualDirectorPrompt (actors, svgParts, beats, cues)"]
+        F --> G["validateStoryboard (schema + cue + SVG safety checks, up to 3 attempts)"]
+        G --> H["Save Experience Document to MongoDB"]
     end
 
-    K --> L[ffmpeg concat]
-    L --> M[Unified final.mp4]
+    H --> I["Step 4 Preview: VideoPlayer"]
+    I --> J["POST /api/video/generate"]
+
+    subgraph Stage2["Stage 3: Audio, Alignment & Remotion Rendering"]
+        J --> K["scripts/generate_tts_with_timings.py (gTTS MP3 + faster-whisper tiny.en)"]
+        K --> L["alignNarrationWords + mapBeatsToTimeline (cueMapper.js)"]
+        L --> M["scripts/render_remotion_video.mjs (Remotion ExplainerVideo)"]
+        M --> N["WhiteboardScene.jsx + Layout Engine + SVG Visualizers"]
+        N --> O["public/temp/final-<jobId>.mp4"]
+    end
 ```
 
 ---
 
-## 🧠 How the Pipeline Works (Step by Step)
+## How the Pipeline Works (Step by Step)
 
-### 1. AI Storyboarding & Visual Planning (`/api/ai/transform`)
-- **Route**: [src/app/api/ai/transform/route.js](src/app/api/ai/transform/route.js)
-- **Model**: Google Gemini (`gemini-3.5-flash-lite`)
-- **What happens**:
-  1. The user submits raw content in the AI Studio.
-  2. Gemini simplifies the material using analogies and step-by-step explanations, outputting a JSON storyboard of scenes.
-  3. Each scene contains:
-     - `narration`: Engaging, conversational voiceover text.
-     - `imagePrompt`: Human-readable visual summary (editable in the Builder UI).
-     - `animation`: Camera motion hint (`zoomIn`, `panLeft`, or `panRight`).
-     - `visualSpec`: A structured `1280×720` whiteboard specification containing a `title` and an ordered `elements` array sequenced to match what is spoken.
-  4. If the AI call fails or no API key is configured, a built-in fallback generator produces a valid multi-scene `visualSpec` storyboard so the pipeline never breaks.
-  5. The resulting Experience and its scene blocks are persisted to MongoDB ([src/models/Experience.js](src/models/Experience.js)).
-
-### 2. Supported Whiteboard Visual Primitives
-The storyboarder selects the clearest visual representation for each scene rather than repeating plain text:
-
-| Element Type | Purpose | Behavior |
-| :--- | :--- | :--- |
-| **`flowchart`** | Processes, pipelines, cause-and-effect | Draws connected nodes and directional edges |
-| **`table`** | Comparisons, pros/cons, structured data | Reveals header and rows progressively row-by-row |
-| **`barchart`** | Metrics, percentages, growth comparisons | Sketches axes, labeled bars, and values |
-| **`math`** | Equations, formulas, chemical reactions | Renders LaTeX math notation stroke-by-stroke |
-| **`circle` / `polygon` / `box`** | Spatial diagrams, pyramids, hierarchies | Sketches filled shapes with centered labels |
-| **`arrow` / `line`** | Relationships, flows, dividers | Draws directional pointers and connectors |
-| **`text` / `bullets`** | Key takeaways and annotations | Wraps and sketches concise callouts |
-
-### 3. Voiceover Synthesis & Exact Timing (`/api/video/generate`)
-- **Route**: [src/app/api/video/generate/route.js](src/app/api/video/generate/route.js)
-- **Audio Script**: [scripts/generate_audio.py](scripts/generate_audio.py) (`gTTS`)
-- **What happens**:
-  1. All scenes are processed **concurrently** via `Promise.all`.
-  2. For each scene, `generate_audio.py` synthesizes the `narration` into an `.mp3` file.
-  3. `ffprobe` reads the exact millisecond duration of the generated audio.
-  4. The target scene video duration is locked to `audioDuration + 1.5s` so the narration never cuts off and the completed diagram lingers briefly before the next scene.
-
-### 4. Continuous Vector Whiteboard Rendering
-- **Renderer**: Python Cairo vector engine (`1280×720` @ `24 fps`)
-- **What happens**:
-  1. Reads the scene's JSON spec (`duration`, `audioPath`, `animation`, `visualSpec`).
-  2. Allocates a **complexity-weighted time slot** to every element across `0.0s` to `duration - 0.5s` with **zero dead gaps**, ensuring the whiteboard is continuously sketching while the narrator speaks.
-  3. Each primitive is drawn progressively along vector Bézier/line paths with a glowing pen tip, subtle `CameraAnimation` (`zoomIn` / `panLeft` / `panRight`), and procedural pen-on-board sound effects mixed with the voiceover track (`H.264` video + `AAC` audio).
-  4. If a legacy scene has no `visualSpec`, the renderer automatically generates a clean fallback whiteboard layout from its `narration`.
-
-### 5. Final Compilation & Cleanup
-1. Once all scene `.mp4` files finish rendering, they are sorted by scene index.
-2. `ffmpeg -f concat -c copy` stitches all scenes into a single `public/temp/final-<jobId>.mp4`.
-3. Temporary per-scene `.mp3`, `.json`, `_merged.mp4`, and concat list files are automatically deleted.
-4. The frontend [VideoPlayer.js](src/components/VideoPlayer.js) streams the unified MP4 natively with full seek/download support.
+### 1. AI Studio Entry Point (`src/app/studio/page.js`)
+1. **Step 1 — Input Content:** Paste text, enter a URL, or write content directly.
+2. **Step 2 — Choose Experience Type:** Select **2D Vector SketchFlow Explainer** (located right next to **Whiteboard animation**) to immediately trigger storyboard generation and video rendering, or choose **Knowledge Quiz**, **Landing Page**, **Mind map**, **Infographic**, or **Microsite**.
+3. **Step 3 — Transform:** Calls `POST /api/ai/transform` (or `/api/ai/mindmap` for Mind Maps).
+4. **Step 4 — Preview & Builder:** Streams the rendered MP4 in `src/components/VideoPlayer.js` and lets you inspect or edit scenes in `/builder/[id]` and `/preview/[id]`.
 
 ---
 
-## 🧠 Interactive AI Mind Maps
-
-Alongside video generation, Darpan-ai includes an interactive **AI Mind Map** workflow:
-- **Route**: `src/app/api/ai/mindmap/route.js`
-- **Viewer**: `src/components/MindMapViewer.js`
-- Generates a multi-level hierarchical JSON tree from any topic, with smooth SVG Bézier connectors, expand/collapse branches, inline node editing, and drag-and-drop reparenting.
+### 2. Two-Stage Gemini Visual Director (`src/app/api/ai/transform/route.js`)
+- **Models:** Uses `@google/generative-ai` with automatic fallback across `gemini-3.5-flash-lite`, `gemini-flash-latest`, `gemini-flash-lite-latest`, and `gemini-pro-latest` (40s per-model timeout, JSON response mode).
+- **Stage 1 — Context & Narration:**
+  - `prepareContext()` summarizes documents over `6,000` characters in chunks so long educational material is not truncated.
+  - `generateNarration()` produces a cohesive multi-scene spoken script (`narration` + `educationalObjective`).
+- **Stage 2 — Visual Director & Repair Loop:**
+  - `buildVisualDirectorPrompt()` plans structured scenes with `actors`, `svgParts`, `continuity.keepIds`, and chronological `beats` (`{ id, cue, action, targets, params }`).
+  - `validateStoryboard()` (`src/lib/storyboard/schema.js`) validates every scene against the shared registry (`src/lib/storyboard/registry.js`), checks that every `cue` matches the `narration` in chronological order, rejects unsafe SVG tags/attributes, and prevents generic icon-only slides. On failure, validation errors are fed back to Gemini for up to 3 repair attempts before returning an explicit `422` error.
 
 ---
 
-## 📁 Project Structure
+### 3. Shared Asset, Visualizer & Action Registry (`src/lib/storyboard/registry.js`)
+All actors and animations are constrained to a single registry shared by the Gemini prompt, validator, layout engine, and Remotion renderer:
+
+- **Primary Visualizers (`SUPPORTED_ACTOR_KINDS`):**
+  - `custom-svg`: Multi-part organic SVG illustrations (`path`, `ellipse`, `circle`, `rect`, `line`, `polygon`, `text`, `g`) rendered with progressive stroke drawing (`pathLength={100}`), auto-fitted `viewBox`, and `sketchy-ink` SVG turbulence filter (`src/remotion/components/SchematicAndCustomSvg.jsx`).
+  - `schematic`: Interactive node-and-link scientific schematics supporting `appear`, `merge`, `shatter`, and legends.
+  - `neural-net`, `process-queue`, `db-table`: Domain-specific visualizers for AI/ML, OS scheduling, and relational databases (`src/remotion/components/DomainVisuals.jsx`).
+  - `chart`, `table`, `array`, `equation`, `shape`: Data charts, progressive tables, sorting arrays with `swap` animations, equations, and geometric shapes (`src/remotion/components/ChartsAndAlgorithms.jsx`).
+  - `icon` / `layered-svg`: Curated vector props across CS (`cpu`, `ram`, `server`, `database`, `router`, `packet`, ...), Science (`cell`, `plant-cell`, `dna`, `atom`, `tree`, `sun`, `leaf`, ...), and General (`car`, `person`, `factory`, `clock`, ...) (`src/remotion/icons/IconLibrary.jsx`).
+  - `text`: Scene headings and callouts.
+- **Supported Actions (`SUPPORTED_ACTIONS`):** `draw`, `appear`, `write`, `reveal`, `fade-in`, `highlight`, `underline`, `circle-emphasis`, `move`, `connect`, `flow`, `trace-path`, `fill`, `transform`, `compare`, `zoom`, `camera-focus`, `pan`, `clear`, `exit`, `plot`, `swap`, `grow`, `shrink`, `rotate`, `orbit`, `merge`, `split`, `shatter`.
+
+---
+
+### 4. Audio Synthesis & Word-Level Cue Synchronization
+- **TTS + Word Timings (`scripts/generate_tts_with_timings.py`):**
+  1. Synthesizes each scene's `narration` to `.mp3` via `gTTS`.
+  2. Runs `faster-whisper` (`tiny.en`, `word_timestamps=True`) on the generated audio to extract word-level start/end timestamps and total duration.
+- **Cue Alignment (`src/lib/storyboard/cueMapper.js`):**
+  - `alignNarrationWords()` aligns the authoritative original `narration` words to the Whisper timestamps so subtitles never suffer from ASR spelling errors.
+  - `findCueTiming()` maps each beat's `cue` phrase (exact substring or 3-word anchor) to its spoken start/end time, with sentence-level fallback and proportional fallback logging when needed.
+  - `mapBeatsToTimeline()` converts cue timestamps into exact Remotion `startFrame` / `endFrame` intervals at `30 fps`.
+
+---
+
+### 5. Layout Engine & Remotion Video Composition
+- **Layout Engine (`src/lib/storyboard/layoutEngine.js`):** Maps semantic slots (`top`, `center`, `left`, `right`, `bottom`, `sequence`, `cycle`, `grid`) and relative placements (`above`, `below`, `left-of`, `right-of`) onto a `1280×720` canvas with `40px` safe margins, `32px` minimum text size, collision/overlap adjustment, and reserved bottom subtitle space.
+- **Remotion Renderer (`scripts/render_remotion_video.mjs` & `src/remotion/`):**
+  - `ExplainerVideo.js` sequences all scenes with `hydrateContinuityActors()` so `continuity.keepIds` objects persist cleanly across consecutive scenes.
+  - `WhiteboardScene.jsx` renders the grid paper background, actors, foreground `FlowPacket` / `MotionArrow` / `ImpactBurst` overlays, camera focus/zoom, and a rolling 7-word highlighted caption bar.
+  - Exports the final H.264/AAC MP4 to `public/temp/final-<jobId>.mp4`.
+
+---
+
+## Interactive AI Mind Maps
+
+- **Route:** `src/app/api/ai/mindmap/route.js`
+- **Viewer:** `src/components/MindMapViewer.js`
+- Generates a multi-level hierarchical JSON tree from any topic with SVG Bézier connectors, expand/collapse branches, inline node editing, and drag-and-drop reparenting.
+
+---
+
+## Project Structure
 
 ```text
 ├── scripts/
-│   ├── generate_audio.py          # gTTS voiceover generator
-│   └── ...                        # Vector whiteboard scene renderer
+│   ├── generate_tts_with_timings.py   # gTTS audio + faster-whisper word timestamps
+│   ├── render_remotion_video.mjs      # Server-side Remotion bundle & MP4 renderer
+│   ├── render_collision_demo.mjs      # Standalone physics collision verification render
+│   ├── test_c4_single_scene.mjs       # Single-scene C4 photosynthesis render test
+│   └── test_6_topics.mjs              # Multi-topic end-to-end verification script
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── ai/
-│   │   │   │   ├── transform/     # Gemini storyboard + visualSpec generator
-│   │   │   │   └── mindmap/       # Hierarchical mind map generator
-│   │   │   ├── video/generate/    # Concurrent scene orchestration & ffmpeg concat
-│   │   │   ├── experiences/       # CRUD APIs for saved experiences
-│   │   │   ├── templates/         # Experience templates API
-│   │   │   └── analytics/         # Usage & engagement analytics API
-│   │   ├── studio/                # AI Studio (content input -> transform -> preview)
-│   │   ├── builder/[id]/          # Scene & block editor
-│   │   ├── preview/[id]/          # Experience & video player preview
-│   │   ├── experiences/           # Saved experiences dashboard
-│   │   ├── templates/             # Starter templates gallery
-│   │   └── analytics/             # Analytics charts
-│   ├── components/                # VideoPlayer, MindMapViewer, Sidebar, TopBar
-│   ├── lib/                       # MongoDB connection & seed helpers
-│   └── models/                    # Mongoose schemas (Experience, Template, AnalyticsEvent)
-└── public/temp/                   # Generated final MP4 output directory
+│   │   │   ├── ai/transform/route.js  # Two-stage Gemini narration + Visual Director
+│   │   │   ├── ai/mindmap/route.js    # Hierarchical mind map generator
+│   │   │   ├── video/generate/route.js# TTS alignment + Remotion MP4 orchestration
+│   │   │   ├── experiences/           # Saved experiences CRUD APIs
+│   │   │   ├── templates/             # Starter templates API
+│   │   │   └── analytics/             # Usage & engagement analytics API
+│   │   ├── studio/page.js             # AI Studio (2D Vector SketchFlow Explainer + types)
+│   │   ├── builder/[id]/page.js       # Scene & block editor
+│   │   ├── preview/[id]/page.js       # Experience & video player preview
+│   │   ├── experiences/page.js        # Saved experiences dashboard
+│   │   ├── templates/page.js          # Templates gallery
+│   │   └── analytics/page.js          # Analytics dashboard
+│   ├── components/                    # VideoPlayer, MindMapViewer, Sidebar, TopBar
+│   ├── lib/
+│   │   ├── mongodb.js                 # Mongoose connection helper
+│   │   └── storyboard/
+│   │       ├── registry.js            # Shared actors, icons, colors, slots, actions
+│   │       ├── schema.js              # Storyboard & SVG safety validator
+│   │       ├── layoutEngine.js        # Semantic slot -> 1280x720 pixel layout + bounds
+│   │       ├── cueMapper.js           # Word alignment & beat-to-frame mapper
+│   │       └── diagnostics.js         # Visual diagnostics logger
+│   ├── models/                        # Experience, Template, AnalyticsEvent schemas
+│   └── remotion/
+│       ├── Root.jsx                   # Remotion composition registration
+│       ├── ExplainerVideo.js          # Multi-scene sequence + continuity hydration
+│       ├── WhiteboardScene.jsx        # Main animated whiteboard scene & caption bar
+│       ├── components/
+│       │   ├── SchematicAndCustomSvg.jsx
+│       │   ├── DomainVisuals.jsx
+│       │   └── ChartsAndAlgorithms.jsx
+│       └── icons/IconLibrary.jsx      # Bundled hand-drawn vector icon set
+└── public/temp/                       # Generated MP4 output directory
 ```
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-- **Frontend / Backend**: Next.js 16 (App Router + Turbopack), React 19
-- **Database**: MongoDB + Mongoose
-- **AI Intelligence**: Google Generative AI (`@google/generative-ai`)
-- **Vector Rendering Engine**: Python 3.10+, Cairo (`pycairo` / `cairocffi`), `numpy`, `matplotlib`, `svgelements`, `hershey-fonts`, `imageio-ffmpeg`
-- **Audio & Media**: `gTTS`, `FFmpeg` / `ffprobe`
+- **Framework:** Next.js 16.2.2 (App Router + Turbopack), React 19
+- **Video Engine:** Remotion 4.0.451 (`remotion`, `@remotion/bundler`, `@remotion/renderer`, `@remotion/player`)
+- **AI:** Google Generative AI (`@google/generative-ai`)
+- **Speech & Alignment:** Python 3.10+, `gTTS`, `faster-whisper` (`tiny.en`), `FFmpeg` / `ffprobe`
+- **Database:** MongoDB + Mongoose 9
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### 1. Prerequisites
 - **Node.js 18+**
 - **Python 3.10+**
-- **MongoDB** running locally (or a MongoDB Atlas URI)
-- **FFmpeg & ffprobe** installed and available on your system `PATH`
+- **MongoDB** running locally (`mongodb://127.0.0.1:27017/darpan-ai`) or via MongoDB Atlas
+- **FFmpeg & ffprobe** on system `PATH`
 
-### 2. Environment Variables
-Create a `.env.local` file in the project root:
+### 2. Install Dependencies
+```bash
+npm install
+pip install gtts faster-whisper
+```
+
+### 3. Configure Environment Variables
+Create `.env.local` in the project root:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 MONGODB_URI=mongodb://127.0.0.1:27017/darpan-ai
 ```
 
-### 3. Install Dependencies
-
-```bash
-# Install Node.js dependencies
-npm install
-
-# Install Python dependencies
-pip install gTTS pycairo cairocffi numpy matplotlib svgelements hershey-fonts imageio imageio-ffmpeg pillow
-```
-
 ### 4. Run the Development Server
-
 ```bash
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser, head to **AI Studio**, enter any topic or article, and generate a whiteboard explainer video or mind map.
+Open [http://localhost:3000/studio](http://localhost:3000/studio), paste your content, and click **2D Vector SketchFlow Explainer** to generate and preview a video.
 
----
-
-## 📝 License
-
-Licensed under the MIT License. See the `LICENSE` file for details.
+### 5. Lint & Verification Scripts
+```bash
+npm run lint
+node scripts/render_collision_demo.mjs
+```
