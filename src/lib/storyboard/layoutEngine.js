@@ -5,25 +5,25 @@
 
 export const CANVAS_WIDTH = 1280;
 export const CANVAS_HEIGHT = 720;
-export const SAFE_MARGIN = 64;
+export const SAFE_MARGIN = 40;
 export const MIN_TEXT_SIZE = 32;
 
 const SIZE_PRESETS = {
-  sm: { width: 150, height: 110 },
-  md: { width: 220, height: 150 },
-  lg: { width: 300, height: 200 },
+  sm: { width: 170, height: 125 },
+  md: { width: 240, height: 170 },
+  lg: { width: 340, height: 230 },
 };
 
 const SLOT_CENTERS = {
-  center: { cx: 640, cy: 330 },
-  left: { cx: 240, cy: 330 },
-  right: { cx: 1040, cy: 330 },
-  top: { cx: 640, cy: 145 },
-  bottom: { cx: 640, cy: 485 },
-  'top-left': { cx: 260, cy: 165 },
-  'top-right': { cx: 1020, cy: 165 },
-  'bottom-left': { cx: 260, cy: 475 },
-  'bottom-right': { cx: 1020, cy: 475 },
+  center: { cx: 640, cy: 366 },
+  left: { cx: 250, cy: 360 },
+  right: { cx: 1030, cy: 360 },
+  top: { cx: 640, cy: 72 },
+  bottom: { cx: 640, cy: 505 },
+  'top-left': { cx: 260, cy: 175 },
+  'top-right': { cx: 1020, cy: 175 },
+  'bottom-left': { cx: 260, cy: 480 },
+  'bottom-right': { cx: 1020, cy: 480 },
 };
 
 function clampBox(box) {
@@ -61,16 +61,36 @@ export function computeSceneLayout(actors = []) {
 
     if (actor.kind === 'text') {
       const charCount = (actor.label || '').length;
-      width = Math.min(820, Math.max(240, charCount * 19 + 48));
-      height = charCount > 34 ? 115 : 72;
-      fontSize = Math.max(MIN_TEXT_SIZE, sizeKey === 'lg' ? 44 : 34);
+      width = Math.min(1060, Math.max(280, charCount * 24 + 60));
+      height = charCount > 44 ? 105 : 64;
+      fontSize = Math.max(MIN_TEXT_SIZE, sizeKey === 'lg' ? 42 : 34);
     } else if (actor.kind === 'equation') {
-      width = Math.min(720, Math.max(280, (actor.data?.latex || actor.label || '').length * 24 + 60));
+      width = Math.min(760, Math.max(280, (actor.data?.latex || actor.label || '').length * 24 + 60));
       height = 96;
       fontSize = 40;
     } else if (actor.kind === 'chart' || actor.kind === 'table') {
-      width = 520;
+      width = 580;
       height = 310;
+    } else if (actor.kind === 'neural-net') {
+      width = 780;
+      height = 390;
+    } else if (actor.kind === 'schematic') {
+      width = 860;
+      height = 410;
+    } else if (actor.kind === 'process-queue') {
+      width = 390;
+      height = 170;
+    } else if (actor.kind === 'db-table') {
+      width = 430;
+      height = 240;
+    } else if (actor.kind === 'custom-svg') {
+      const isCenter = !actor.slot || actor.slot === 'center';
+      width = isCenter ? 1040 : 540;
+      height = isCenter ? 440 : 380;
+    } else if (actor.kind === 'array') {
+      const count = Array.isArray(actor.data?.items) ? actor.data.items.length : 5;
+      width = Math.min(980, Math.max(460, count * 124));
+      height = 160;
     }
 
     let x;

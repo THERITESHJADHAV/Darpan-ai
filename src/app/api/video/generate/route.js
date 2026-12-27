@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import util from 'util';
+import { alignNarrationWords, mapBeatsToTimeline } from '@/lib/storyboard/cueMapper';
 
-const execPromise = util.promisify(exec);
+const execFileAsync = util.promisify(execFile);
+const FPS = 30;
 
 export async function POST(request) {
   const tempFiles = [];
@@ -15,79 +17,60 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Array of scenes is required' }, { status: 400 });
     }
 
-    const jobId = Date.now().toString() + Math.random().toString(36).substring(2, 7);
+    const jobId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const tempDir = path.join(process.cwd(), 'public', 'temp');
+    fs.mkdirSync(tempDir, { recursive: true });
 
-    if (!fs.existsSync(tempDir)) {
-      fs.mkdirSync(tempDir, { recursive: true });
-    }
+    const ttsScript = path.join(process.cwd(), 'scripts', 'generate_tts_with_timings.py');
+    const renderScript = path.join(process.cwd(), 'scripts', 'render_remotion_video.mjs');
 
-    const audioScript = path.join(process.cwd(), 'scripts', 'generate_audio.py');
-    const renderScript = path.join(process.cwd(), 'scripts', 'render_handanim_scene.py');
+    const preparedScenes = await Promise.all(
+      scenes.map(async (rawScene, idx) => {
+        const content = rawScene?.content || rawScene || {};
+        const narration = String(content.narration || 'Explaining the concept.');
+        const mp3Name = `tts-${jobId}-${idx}.mp3`;
+        const mp3Path = path.join(tempDir, mp3Name);
+        const timingsPath = path.join(tempDir, `tts-${jobId}-${idx}.json`);
+        tempFiles.push(mp3Path, timingsPath);
 
-    // Generate Audio -> Probe Duration -> Render handanim Vector Scene (with synced narration + pen SFX)
-    const scenePromises = scenes.map(async (scene, i) => {
-      const content = scene?.content || scene || {};
-      const text = content.narration || ' ';
-      const imagePrompt = content.imagePrompt || '';
-      const animation = content.animation || 'zoomIn';
-      const visualSpec = content.visualSpec || null;
+        await execFileAsync('python', [ttsScript, narration, mp3Path, timingsPath], {
+          maxBuffer: 10 * 1024 * 1024,
+        });
 
-      const audioPath = path.join(tempDir, `scene-${jobId}-${i}.mp3`);
-      const specPath = path.join(tempDir, `scene-${jobId}-${i}.json`);
-      const sceneVideoPath = path.join(tempDir, `scene-${jobId}-${i}_merged.mp4`);
-      tempFiles.push(audioPath, specPath, sceneVideoPath);
-
-      // 1. Generate voiceover audio
-      const safeText = text.replace(/"/g, '\\"');
-      await execPromise(`python "${audioScript}" "${safeText}" "${audioPath}"`);
-
-      // 2. Probe exact audio duration
-      let audioDuration = 5.0;
-      try {
-        const { stdout } = await execPromise(
-          `ffprobe -i "${audioPath}" -show_entries format=duration -v quiet -of csv="p=0"`
+        const timings = JSON.parse(fs.readFileSync(timingsPath, 'utf-8'));
+        const durationSec = (Number(timings.durationSec) || 5.0) + 0.6;
+        const alignedWords = alignNarrationWords(narration, timings.words || [], durationSec);
+        const mappedBeats = mapBeatsToTimeline(
+          content.beats || [],
+          alignedWords,
+          durationSec,
+          FPS
         );
-        const parsed = parseFloat(stdout.trim());
-        if (!isNaN(parsed) && parsed > 0) audioDuration = parsed;
-      } catch {
-        console.warn(`Could not probe audio for scene ${i}, defaulting to 5s`);
-      }
 
-      // 3. Write handanim scene spec & render MP4 (padded by 1.5s so final drawing lingers)
-      const paddedDuration = audioDuration + 1.5;
-      fs.writeFileSync(
-        specPath,
-        JSON.stringify({
-          duration: paddedDuration,
-          narration: text,
-          imagePrompt,
-          animation,
-          audioPath,
-          visualSpec,
-        }),
-        'utf-8'
-      );
+        return {
+          id: content.id || rawScene?.id || `scene-${idx + 1}`,
+          narration,
+          meaning: content.meaning || '',
+          continuity: content.continuity || { keepIds: [] },
+          actors: content.actors || [],
+          beats: mappedBeats,
+          wordTimings: alignedWords,
+          durationSec,
+          audioFile: `temp/${mp3Name}`,
+        };
+      })
+    );
 
-      await execPromise(`python "${renderScript}" "${specPath}" "${sceneVideoPath}"`, {
-        maxBuffer: 10 * 1024 * 1024,
-      });
-
-      return { index: i, filePath: sceneVideoPath };
-    });
-
-    const completedScenes = await Promise.all(scenePromises);
-    completedScenes.sort((a, b) => a.index - b.index);
-
-    const concatFilePath = path.join(tempDir, `concat-${jobId}.txt`);
-    tempFiles.push(concatFilePath);
-    const mergedVideos = completedScenes.map((s) => `file '${path.basename(s.filePath)}'`);
-    fs.writeFileSync(concatFilePath, mergedVideos.join('\n'));
+    const scenesJsonPath = path.join(tempDir, `scenes-${jobId}.json`);
+    tempFiles.push(scenesJsonPath);
+    fs.writeFileSync(scenesJsonPath, JSON.stringify(preparedScenes), 'utf-8');
 
     const finalVideoPath = path.join(tempDir, `final-${jobId}.mp4`);
     const finalVideoUrl = `/temp/final-${jobId}.mp4`;
 
-    await execPromise(`ffmpeg -f concat -safe 0 -i "${concatFilePath}" -c copy -y "${finalVideoPath}"`);
+    await execFileAsync('node', [renderScript, scenesJsonPath, finalVideoPath], {
+      maxBuffer: 20 * 1024 * 1024,
+    });
 
     return NextResponse.json({ videoUrl: finalVideoUrl, status: 'complete' });
   } catch (error) {

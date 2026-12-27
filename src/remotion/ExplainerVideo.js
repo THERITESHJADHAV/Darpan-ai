@@ -1,25 +1,44 @@
-import { Sequence, useVideoConfig } from 'remotion';
-import { Scene } from './Scene';
+import React from 'react';
+import { Series, useVideoConfig } from 'remotion';
+import { WhiteboardScene } from './WhiteboardScene';
 
-export const ExplainerVideo = ({ scenes }) => {
+function hydrateContinuityActors(scenes) {
+  const actorMemory = new Map();
+  return scenes.map((scene) => {
+    const keepIds = scene?.continuity?.keepIds || [];
+    const currentActors = scene?.actors || [];
+    const currentIds = new Set(currentActors.map((a) => a.id));
+
+    const carriedActors = [];
+    for (const kid of keepIds) {
+      if (!currentIds.has(kid) && actorMemory.has(kid)) {
+        carriedActors.push(actorMemory.get(kid));
+      }
+    }
+
+    const mergedActors = [...carriedActors, ...currentActors];
+    for (const actor of mergedActors) {
+      if (actor?.id) actorMemory.set(actor.id, actor);
+    }
+    return { ...scene, actors: mergedActors };
+  });
+}
+
+export const ExplainerVideo = ({ scenes = [] }) => {
   const { fps } = useVideoConfig();
-  
-  // Each scene defaults to 5 seconds
-  const durationPerScene = 5 * fps;
+  const hydratedScenes = hydrateContinuityActors(scenes);
 
   return (
-    <>
-      {scenes.map((scene, index) => {
+    <Series>
+      {hydratedScenes.map((scene, index) => {
+        const durSec = Number(scene?.durationSec) || 5;
+        const durationInFrames = Math.max(30, Math.round(durSec * fps));
         return (
-          <Sequence 
-            key={scene.id || index} 
-            from={index * durationPerScene} 
-            durationInFrames={durationPerScene}
-          >
-            <Scene scene={scene} />
-          </Sequence>
+          <Series.Sequence key={scene?.id || index} durationInFrames={durationInFrames}>
+            <WhiteboardScene scene={scene} />
+          </Series.Sequence>
         );
       })}
-    </>
+    </Series>
   );
 };

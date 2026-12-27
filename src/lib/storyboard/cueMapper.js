@@ -1,5 +1,6 @@
 /**
- * Maps storyboard beat cues (exact phrases in narration) to word-level TTS timestamps.
+ * Maps storyboard beat cues to word-level TTS timestamps and aligns
+ * authoritative narration text for clean subtitles.
  */
 
 const NUM_MAP = {
@@ -23,7 +24,7 @@ function tokenizeWords(text) {
 
 /**
  * Find the start/end word index of `cue` inside `wordTimings`.
- * Returns { startSec, endSec, matched } or null if not found.
+ * Falls back to a 3-word prefix/anchor match if Whisper mis-transcribed a single word.
  */
 export function findCueTiming(cue, wordTimings, minSearchIdx = 0) {
   const cueTokens = tokenizeWords(cue);
@@ -33,7 +34,7 @@ export function findCueTiming(cue, wordTimings, minSearchIdx = 0) {
 
   const timedTokens = wordTimings.map((w) => normalizeToken(w.word));
 
-  // First try searching from minSearchIdx so repeated phrases match in chronological order
+  // 1. Exact contiguous match
   for (const startOffset of [minSearchIdx, 0]) {
     for (let i = startOffset; i <= timedTokens.length - cueTokens.length; i++) {
       let match = true;
@@ -44,15 +45,39 @@ export function findCueTiming(cue, wordTimings, minSearchIdx = 0) {
         }
       }
       if (match) {
-        const first = wordTimings[i];
-        const last = wordTimings[i + cueTokens.length - 1];
         return {
           startIndex: i,
           endIndex: i + cueTokens.length - 1,
-          startSec: first.startSec,
-          endSec: last.endSec,
+          startSec: wordTimings[i].startSec,
+          endSec: wordTimings[i + cueTokens.length - 1].endSec,
           matched: true,
         };
+      }
+    }
+  }
+
+  // 2. Partial anchor match (at least 2 contiguous tokens) for resilience against Whisper typos
+  const anchorLen = Math.min(3, cueTokens.length);
+  if (anchorLen >= 2) {
+    for (let start = 0; start <= cueTokens.length - anchorLen; start++) {
+      const sub = cueTokens.slice(start, start + anchorLen);
+      for (let i = minSearchIdx; i <= timedTokens.length - anchorLen; i++) {
+        let ok = true;
+        for (let j = 0; j < anchorLen; j++) {
+          if (timedTokens[i + j] !== sub[j]) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          return {
+            startIndex: i,
+            endIndex: Math.min(wordTimings.length - 1, i + cueTokens.length - 1),
+            startSec: wordTimings[i].startSec,
+            endSec: wordTimings[Math.min(wordTimings.length - 1, i + anchorLen - 1)].endSec,
+            matched: true,
+          };
+        }
       }
     }
   }
@@ -61,8 +86,54 @@ export function findCueTiming(cue, wordTimings, minSearchIdx = 0) {
 }
 
 /**
- * Map all beats in a scene to exact startFrame / endFrame using wordTimings.
+ * Align original narration words to Whisper timestamps so subtitles always show
+ * accurate spelling (never Whisper mis-transcriptions like "paws" for "pores").
  */
+export function alignNarrationWords(narration, wordTimings, totalDurationSec) {
+  const origWords = String(narration || '').split(/\s+/).filter(Boolean);
+  if (origWords.length === 0) return [];
+  if (!Array.isArray(wordTimings) || wordTimings.length === 0) {
+    const step = totalDurationSec / origWords.length;
+    return origWords.map((word, i) => ({
+      word,
+      startSec: Number((i * step).toFixed(3)),
+      endSec: Number(((i + 1) * step).toFixed(3)),
+    }));
+  }
+
+  const timedNorm = wordTimings.map((w) => normalizeToken(w.word));
+  const result = [];
+  let cursor = 0;
+
+  for (let i = 0; i < origWords.length; i++) {
+    const target = normalizeToken(origWords[i]);
+    let foundIdx = -1;
+    for (let j = cursor; j < Math.min(timedNorm.length, cursor + 4); j++) {
+      if (timedNorm[j] === target) {
+        foundIdx = j;
+        break;
+      }
+    }
+    if (foundIdx !== -1) {
+      result.push({
+        word: origWords[i],
+        startSec: wordTimings[foundIdx].startSec,
+        endSec: wordTimings[foundIdx].endSec,
+      });
+      cursor = foundIdx + 1;
+    } else {
+      const approxIdx = Math.min(wordTimings.length - 1, Math.round((i / origWords.length) * wordTimings.length));
+      result.push({
+        word: origWords[i],
+        startSec: wordTimings[approxIdx].startSec,
+        endSec: wordTimings[approxIdx].endSec,
+      });
+      cursor = Math.min(wordTimings.length, cursor + 1);
+    }
+  }
+  return result;
+}
+
 export function mapBeatsToTimeline(beats, wordTimings, totalDurationSec, fps = 30) {
   const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
   let searchIdx = 0;
@@ -77,15 +148,14 @@ export function mapBeatsToTimeline(beats, wordTimings, totalDurationSec, fps = 3
       endSec = found.endSec;
       searchIdx = found.startIndex + 1;
     } else {
-      // Proportional fallback only if word-boundary missed a token
       const frac = idx / Math.max(1, beats.length);
-      startSec = frac * Math.max(0.5, totalDurationSec - 1.0);
-      endSec = startSec + 0.8;
+      startSec = frac * Math.max(0.5, totalDurationSec - 1.2);
+      endSec = startSec + 1.0;
     }
 
-    const durSec = Number(beat.durationSec) > 0 ? Number(beat.durationSec) : Math.max(0.9, endSec - startSec + 0.45);
+    const durSec = Number(beat.durationSec) > 0 ? Number(beat.durationSec) : Math.max(1.1, endSec - startSec + 0.6);
     const startFrame = Math.max(0, Math.min(totalFrames - 2, Math.round(startSec * fps)));
-    const endFrame = Math.max(startFrame + 6, Math.min(totalFrames, Math.round((startSec + durSec) * fps)));
+    const endFrame = Math.max(startFrame + 8, Math.min(totalFrames, Math.round((startSec + durSec) * fps)));
 
     return {
       ...beat,
