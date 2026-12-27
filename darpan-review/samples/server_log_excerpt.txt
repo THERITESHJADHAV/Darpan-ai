@@ -1,0 +1,14 @@
+# Sanitized Next.js Dev Server Log Excerpt (Latest Video Run)
+> CXp-temp / Next.js 16.2.2 (Turbopack)
+
+1. Initial transform attempt hit transient 503 on gemini-3.5-flash-lite:
+   AI Transform error: [503 Service Unavailable] This model is currently experiencing high demand.
+   POST /api/ai/transform 500 in 4.1s
+
+2. Retry after adding multi-model fallback succeeded:
+   POST /api/ai/transform 200 in 11.0s
+   (Created Experience exp-1798355783539-x11q9u: "Quantum Chromodynamics Explained", 6 scenes)
+
+3. Video generation succeeded via isolated Remotion worker:
+   POST /api/video/generate 200 in 81s
+   (Exported public/temp/final-1798355786594-7k1de.mp4, 68.48s, 1280x720, h264 + aac)

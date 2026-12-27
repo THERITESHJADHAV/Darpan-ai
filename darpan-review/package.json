@@ -1,0 +1,36 @@
+{
+  "name": "cxp-temp",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@google/generative-ai": "^0.24.1",
+    "@remotion/bundler": "4.0.451",
+    "@remotion/player": "^4.0.451",
+    "@remotion/renderer": "4.0.451",
+    "framer-motion": "^12.38.0",
+    "google-tts-api": "^2.0.2",
+    "hls.js": "^1.6.16",
+    "lucide-react": "^1.7.0",
+    "mongoose": "^9.5.0",
+    "next": "16.2.2",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-player": "^3.4.0",
+    "recharts": "^3.8.1",
+    "remotion": "^4.0.451",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "eslint": "^9",
+    "eslint-config-next": "16.2.2"
+  }
+}
