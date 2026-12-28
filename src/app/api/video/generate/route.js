@@ -21,6 +21,68 @@ export async function POST(request) {
     const tempDir = path.join(process.cwd(), 'public', 'temp');
     fs.mkdirSync(tempDir, { recursive: true });
 
+    const isHandanimMode = scenes.some((rawScene) => {
+      const c = rawScene?.content || rawScene || {};
+      return c.renderMode === 'handanim' || (c.visualSpec && !c.actors && !c.beats);
+    });
+
+    if (isHandanimMode) {
+      const audioScript = path.join(process.cwd(), 'scripts', 'generate_audio.py');
+      const handanimScript = path.join(process.cwd(), 'scripts', 'render_handanim_scene.py');
+
+      const sceneMp4Paths = await Promise.all(
+        scenes.map(async (rawScene, idx) => {
+          const content = rawScene?.content || rawScene || {};
+          const narration = String(content.narration || content.imagePrompt || 'Explaining the concept.');
+          const mp3Path = path.join(tempDir, `wb-${jobId}-${idx}.mp3`);
+          const specPath = path.join(tempDir, `wb-${jobId}-${idx}.json`);
+          const sceneMp4Path = path.join(tempDir, `wb-${jobId}-${idx}.mp4`);
+          tempFiles.push(mp3Path, specPath, sceneMp4Path);
+
+          await execFileAsync('python', [audioScript, narration, mp3Path], { maxBuffer: 10 * 1024 * 1024 });
+
+          const { stdout: durOut } = await execFileAsync('ffprobe', [
+            '-v', 'error',
+            '-show_entries', 'format=duration',
+            '-of', 'default=noprint_wrappers=1:nokey=1',
+            mp3Path,
+          ]);
+          const duration = (parseFloat(String(durOut).trim()) || 5.0) + 1.5;
+
+          fs.writeFileSync(
+            specPath,
+            JSON.stringify({
+              duration,
+              audioPath: mp3Path,
+              animation: content.animation || 'zoomIn',
+              visualSpec: content.visualSpec || null,
+              narration,
+              imagePrompt: content.imagePrompt || '',
+            }),
+            'utf-8'
+          );
+
+          await execFileAsync('python', [handanimScript, specPath, sceneMp4Path], { maxBuffer: 20 * 1024 * 1024 });
+          return sceneMp4Path;
+        })
+      );
+
+      const concatPath = path.join(tempDir, `wb-concat-${jobId}.txt`);
+      tempFiles.push(concatPath);
+      fs.writeFileSync(
+        concatPath,
+        sceneMp4Paths.map((p) => `file '${p.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'),
+        'utf-8'
+      );
+
+      const finalVideoPath = path.join(tempDir, `final-${jobId}.mp4`);
+      await execFileAsync('ffmpeg', [
+        '-y', '-f', 'concat', '-safe', '0', '-i', concatPath, '-c', 'copy', finalVideoPath,
+      ], { maxBuffer: 20 * 1024 * 1024 });
+
+      return NextResponse.json({ videoUrl: `/temp/final-${jobId}.mp4`, status: 'complete' });
+    }
+
     const ttsScript = path.join(process.cwd(), 'scripts', 'generate_tts_with_timings.py');
     const renderScript = path.join(process.cwd(), 'scripts', 'render_remotion_video.mjs');
 

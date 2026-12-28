@@ -25,23 +25,36 @@ function extractJson(text) {
   return JSON.parse(raw);
 }
 
-async function callGeminiWithFallback(genAI, prompt, startModelIdx = 0) {
+async function callGeminiWithFallback(genAI, prompt, startModelIdx = 0, fallbackGenAI = null) {
   let lastErr = null;
-  for (let i = startModelIdx; i < GEMINI_MODELS.length; i++) {
-    const modelName = GEMINI_MODELS[i];
-    try {
-      const model = genAI.getGenerativeModel({
-        model: modelName,
-        generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
-      });
-      const result = await Promise.race([
-        model.generateContent(prompt),
-        new Promise((_, reject) => setTimeout(() => reject(new Error(`${modelName} timed out after 40s`)), 40000)),
-      ]);
-      return { text: result.response.text(), modelUsed: modelName };
-    } catch (err) {
-      lastErr = err;
-      console.warn(`[Gemini] ${modelName} failed: ${err.message}`);
+  const clients = fallbackGenAI ? [genAI, fallbackGenAI] : [genAI];
+
+  for (const client of clients) {
+    for (let i = startModelIdx; i < GEMINI_MODELS.length; i++) {
+      const modelName = GEMINI_MODELS[i];
+      const maxTries = modelName.includes('pro') ? 1 : 2;
+      for (let t = 0; t < maxTries; t++) {
+        try {
+          const model = client.getGenerativeModel({
+            model: modelName,
+            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
+          });
+          const result = await Promise.race([
+            model.generateContent(prompt),
+            new Promise((_, reject) => setTimeout(() => reject(new Error(`${modelName} timed out after 40s`)), 40000)),
+          ]);
+          return { text: result.response.text(), modelUsed: modelName };
+        } catch (err) {
+          lastErr = err;
+          const isTransient = /503|Service Unavailable|timed out|500|fetch failed/i.test(err.message || '');
+          console.warn(`[Gemini] ${modelName} (try ${t + 1}/${maxTries}) failed: ${err.message}`);
+          if (isTransient && t + 1 < maxTries) {
+            await new Promise((r) => setTimeout(r, 1500));
+            continue;
+          }
+          break;
+        }
+      }
     }
   }
   throw lastErr || new Error('All Gemini models failed.');
@@ -192,25 +205,101 @@ Return ONLY valid JSON:
 }`;
 }
 
+function buildHandanimWhiteboardPrompt(contextText) {
+  return `You are an Expert Educational Whiteboard Animation Director using a Python Cairo (handanim) vector whiteboard renderer (1280x720 canvas).
+Turn the educational content below into a multi-scene whiteboard explainer storyboard.
+
+CONTENT:
+"""
+${contextText}
+"""
+
+RULES:
+1. Create 3 to 5 clear, engaging scenes covering introduction -> mechanism -> example/data -> takeaway.
+2. Each scene MUST have:
+   - "id": "scene-1", "scene-2", ...
+   - "narration": Clear, natural spoken voiceover (2-3 sentences per scene).
+   - "imagePrompt": Concise 1-line visual summary.
+   - "animation": "zoomIn" | "panLeft" | "panRight"
+   - "visualSpec": { "title": "Short Board Title", "elements": [ ... ] }
+3. Use ONLY these supported element types in "visualSpec.elements" (coordinate space x: 80..1140, y: 150..640):
+   - "flowchart": { "type": "flowchart", "nodes": [{ "id": "n1", "label": "Step 1", "x": 220, "y": 320, "width": 210, "height": 80, "fill": "PASTEL_BLUE" }], "edges": [{ "from": "n1", "to": "n2" }] }
+   - "table": { "type": "table", "headers": ["Col1", "Col2"], "rows": [["A", "B"]], "x": 140, "y": 210 }
+   - "barchart": { "type": "barchart", "title": "Chart Title", "labels": ["A", "B", "C"], "values": [25, 50, 80], "x": 320, "y": 210, "width": 520, "height": 290 }
+   - "math": { "type": "math", "latex": "$E = mc^2$", "x": 360, "y": 280, "font_size": 52, "color": "BLUE" }
+   - "box": { "type": "box", "label": "Concept", "x": 160, "y": 230, "width": 260, "height": 95, "color": "NAVY", "fill": "PASTEL_BLUE" }
+   - "circle": { "type": "circle", "label": "Core", "x": 640, "y": 360, "radius": 80, "color": "GREEN", "fill": "PASTEL_GREEN" }
+   - "arrow": { "type": "arrow", "start": [320, 320], "end": [520, 320], "color": "RED" }
+   - "line": { "type": "line", "start": [120, 480], "end": [1100, 480], "color": "GRAY" }
+   - "bullets": { "type": "bullets", "items": ["Point 1", "Point 2", "Point 3"], "x": 120, "y": 200, "font_size": 28, "color": "BLACK" }
+   - "text": { "type": "text", "text": "Short callout", "x": 120, "y": 240, "font_size": 30, "color": "NAVY" }
+   Allowed colors: BLACK, NAVY, BLUE, RED, GREEN, ORANGE, PURPLE, TEAL, GRAY, PASTEL_BLUE, PASTEL_GREEN, PASTEL_ORANGE, PASTEL_PURPLE, PASTEL_RED, PASTEL_YELLOW.
+4. Pick the visual type that best fits each scene (flowchart for processes, table for comparisons, barchart for numbers, math for formulas, box/circle/arrow for diagrams, bullets for takeaways).
+
+Return ONLY valid JSON:
+{
+  "title": "Descriptive Video Title",
+  "scenes": [ ... ]
+}`;
+}
+
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { content, title = '' } = body;
+    const { content, title = '', type = 'sketchflow' } = body;
 
     if (!content || content.trim().length < 10) {
       return NextResponse.json({ error: 'Content must be at least 10 characters' }, { status: 400 });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey =
+      type === 'story'
+        ? process.env.GEMINI_API_KEY_WHITEBOARD || process.env.GEMINI_API_KEY
+        : process.env.GEMINI_API_KEY_SKETCHFLOW || process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      return NextResponse.json({ error: 'GEMINI_API_KEY is required.' }, { status: 500 });
+      return NextResponse.json({ error: 'Gemini API key is required.' }, { status: 500 });
     }
 
     const { GoogleGenerativeAI } = require('@google/generative-ai');
     const genAI = new GoogleGenerativeAI(apiKey);
+    const fallbackKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== apiKey ? process.env.GEMINI_API_KEY : null;
+    const fallbackGenAI = fallbackKey ? new GoogleGenerativeAI(fallbackKey) : null;
 
     // Stage 1: Context & Narration
     const contextText = await prepareContext(genAI, content);
+
+    // Isolated PyCairo (handanim) branch ONLY for "Whiteboard animation" (type === 'story')
+    if (type === 'story') {
+      const { text } = await callGeminiWithFallback(genAI, buildHandanimWhiteboardPrompt(contextText), 0, fallbackGenAI);
+      const parsed = extractJson(text);
+      if (!parsed?.scenes || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
+        return NextResponse.json({ error: 'Whiteboard storyboard generator returned no scenes.' }, { status: 422 });
+      }
+
+      await dbConnect();
+      const id = `exp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const experience = await Experience.create({
+        id,
+        title: parsed.title || title || 'Whiteboard Animation',
+        description: 'PyCairo Handanim Whiteboard Explainer Video',
+        type: 'video',
+        status: 'draft',
+        content,
+        blocks: parsed.scenes.map((s, i) => ({
+          id: s.id || `scene-${i + 1}`,
+          type: 'scene',
+          content: {
+            ...s,
+            renderMode: 'handanim',
+            imagePrompt: s.imagePrompt || s.narration,
+          },
+        })),
+        tags: ['video', 'whiteboard-handanim'],
+      });
+
+      return NextResponse.json(experience);
+    }
+
     const narrationPlan = await generateNarration(genAI, contextText);
 
     // Stage 2: Visual Director + Validation/Repair Loop
@@ -224,7 +313,7 @@ export async function POST(request) {
           ? directorBasePrompt
           : `${directorBasePrompt}\n\nPREVIOUS OUTPUT FAILED VALIDATION:\n${lastErrors.join('\n')}\nFix every error and return ONLY valid JSON.`;
 
-      const { text } = await callGeminiWithFallback(genAI, prompt, attempt > 0 ? 0 : 0);
+      const { text } = await callGeminiWithFallback(genAI, prompt, 0, fallbackGenAI);
       try {
         const parsed = extractJson(text);
         const check = validateStoryboard(parsed);
