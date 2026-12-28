@@ -111,17 +111,20 @@ def apply_layout_and_repair(spec: dict) -> dict:
 
     elif layout == "comparison" and len(illustrations) >= 2:
         illustrations[0]["x"] = 50.0
-        illustrations[0]["y"] = 130.0
+        illustrations[0]["y"] = 132.0
         illustrations[0]["width"] = 560.0
-        illustrations[0]["height"] = 350.0
+        illustrations[0]["height"] = 255.0
         illustrations[1]["x"] = 660.0
-        illustrations[1]["y"] = 130.0
+        illustrations[1]["y"] = 132.0
         illustrations[1]["width"] = 560.0
-        illustrations[1]["height"] = 350.0
+        illustrations[1]["height"] = 255.0
         for idx, n in enumerate(notes[:2]):
             n["x"] = 60.0 if idx == 0 else 670.0
-            n["y"] = 505.0
-            n["width"] = 540.0
+            n["y"] = 445.0
+            n["width"] = 1120.0 if len(notes) == 1 else 540.0
+        for tk in takeaways:
+            tk["x"] = 50.0
+            tk["y"] = 622.0
 
     for el in elements:
         _clamp_element_bounds(el)

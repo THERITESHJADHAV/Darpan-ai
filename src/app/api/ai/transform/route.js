@@ -119,13 +119,16 @@ Return ONLY valid JSON:
   return parsed;
 }
 
-function buildVisualDirectorPrompt(narrationPlan, contextText) {
+function buildVisualDirectorPrompt(narrationPlan, contextText, lessonAnalysis = null) {
+  const semanticSection = lessonAnalysis
+    ? `\nSEMANTIC LESSON PLAN (UNDERSTAND MEANING, DO NOT MATCH KEYWORDS BLINDLY):\n${JSON.stringify(lessonAnalysis, null, 2)}\n`
+    : '';
   return `You are a Senior Educational Whiteboard Animation Director.
-You are given the COMPLETE narration script below. Design rich, detailed, progressive whiteboard illustrations that visually EXPLAIN every concept — NEVER just 1-2 generic icons!
+You are given the COMPLETE narration script and semantic lesson plan below. Design rich, detailed, progressive whiteboard illustrations that visually EXPLAIN the meaning and relationships — NEVER pick an unrelated icon/diagram (e.g., do NOT draw an atom for information, a molecule for entropy, or a CPU for compression)!
 
 TOPIC CONTEXT:
 ${contextText.substring(0, 3500)}
-
+${semanticSection}
 NARRATION SCRIPT:
 ${JSON.stringify(narrationPlan, null, 2)}
 
@@ -1006,31 +1009,108 @@ whiteboard lesson, not a sparse PowerPoint presentation.
 You now have a procedural Cairo Illustration Library AND extended vector primitives.
 PREFER "type": "illustration" for recognizable objects instead of building them out of plain rectangles!
 
-Supported "type": "illustration" names:
+Supported "type": "illustration" names (USE ONLY WHEN DIRECTLY RELEVANT TO THE TOPIC, NEVER BY KEYWORD ALONE):
 - Biology/Science: "human_brain", "human_heart", "human_lungs", "human_eye", "plant_cell", "animal_cell", "neuron", "dna_helix", "mitochondria", "atom", "molecule", "solar_system", "water_cycle", "photosynthesis"
 - Chemistry: "chirality", "enantiomers", "stereoisomers", "receptor_binding", "chirality_summary"
-- Computer Science: "cpu", "gpu", "database", "client_server", "neural_network", "transformer", "binary_search_tree", "linked_list"
+- Computer Science & Math: "cpu", "gpu", "database", "client_server", "neural_network", "transformer", "binary_search_tree", "linked_list", "probability_distribution", "information_curve", "data_compression", "binary_search", "database_normalization"
 - Physics/Math: "electric_circuit", "quadratic_graph", "projectile_motion", "wave_motion"
 
 Supported "visualSpec.layout" values (vary layouts across scenes):
 "diagram_with_notes" | "step_by_step" | "math_explanation" | "comparison" | "architecture" | "process_cycle" | "concept_explanation"
 
 Supported extended "visualSpec.elements" types:
-- { "type": "illustration", "name": "neural_network", "x": 60, "y": 150, "width": 640, "height": 420, "parameters": { "layers": [3, 4, 2], "showLabels": true }, "animation": "draw", "startTime": 0.6, "duration": 3.5 }
-- { "type": "coordinate_graph", "equation": "x**2 - 4", "xRange": [-4, 4], "yRange": [-5, 10], "x": 640, "y": 160, "width": 560, "height": 380 }
+- { "type": "illustration", "name": "probability_distribution", "x": 48, "y": 116, "width": 622, "height": 490 }
+- { "type": "coordinate_graph", "equation": "-log2(x)", "xRange": [0.05, 1.05], "yRange": [0, 4.2], "xLabel": "Probability p(x)", "yLabel": "Info I(x) bits", "points": [{ "x": 1.0, "y": 0.0, "label": "p=1 -> 0 bits" }, { "x": 0.5, "y": 1.0, "label": "p=0.5 -> 1 bit" }, { "x": 0.25, "y": 2.0, "label": "p=0.25 -> 2 bits" }] }
 - { "type": "linechart", "title": "Trend", "labels": ["T1","T2","T3"], "values": [10, 35, 80], "x": 160, "y": 180, "width": 560, "height": 320 }
 - { "type": "piechart", "labels": ["A","B","C"], "values": [50, 30, 20], "x": 380, "y": 370, "radius": 130 }
 - { "type": "callout", "text": "Key Takeaway", "x": 740, "y": 540, "tailTarget": [420, 400] }
-- { "type": "highlight", "x": 740, "y": 200, "width": 320, "height": 44, "color": "YELLOW" }
+- { "type": "highlight", "role": "takeaway", "text": "Key Takeaway: ...", "color": "YELLOW" }
 - { "type": "underline", "x": 740, "y": 248, "width": 280, "color": "ORANGE" }
 - { "type": "brace", "p1": [120, 520], "p2": [520, 520], "direction": "down", "label": "Core Stage" }
 - { "type": "path", "d": "M 100 200 Q 250 100 400 200 Z", "color": "NAVY", "fill": "PASTEL_BLUE" }
 - Plus: "flowchart", "table", "barchart", "math", "bullets", "text", "multiline_text", "rounded_rect", "circle", "ellipse", "polygon", "polyline", "arc", "curve", "quad_bezier", "cubic_bezier", "arrow", "curved_arrow", "double_arrow", "dashed_line", "line", "group".
 
-Always target 40-80 visible words of concise teacher notes ("bullets" + "text" / "callout" / "math") alongside the primary illustration!
+Always target 40-80 visible words of concise teacher notes ("bullets" + "text" / "math" + "highlight" takeaway) alongside the primary visual!
 
 Return ONLY the completed JSON.
 `;
+}
+
+async function analyzeLessonContent(genAI, contextText, fallbackGenAI) {
+  const prompt = `You are a Senior Curriculum Architect & Semantic Visual Planner.
+Read the COMPLETE lesson below and produce a semantic lesson plan BEFORE any storyboard is created.
+CRITICAL:
+- Understand the true meaning and domain (math/probability/CS vs physics/chemistry/biology/business).
+- NEVER pick an illustration just because a word appears (e.g. "information" is NOT an atom, "entropy" in information theory is NOT a molecule, "compression" is NOT a CPU chip!).
+- For Shannon entropy / probability: plan coin-flip probability distributions, logarithmic information curves I(x)=-log2(p(x)), entropy bar comparisons, and run-length/lossless data compression sequences.
+
+LESSON CONTENT:
+"""
+${contextText}
+"""
+
+Return ONLY valid JSON:
+{
+  "overallTopic": "...",
+  "domain": "math_cs | biology | chemistry | physics | business | general",
+  "learningGoal": "...",
+  "mainConcepts": ["..."],
+  "relationships": ["..."],
+  "formulas": ["..."],
+  "teachingSegments": [
+    {
+      "segmentIndex": 1,
+      "title": "...",
+      "teachingObjective": "...",
+      "narrationFocus": "...",
+      "recommendedVisual": "probability_distribution | information_curve | coordinate_graph | data_compression | barchart | table | flowchart | binary_search | database_normalization | neural_network | transformer | chirality | enantiomers | receptor_binding | human_brain | neuron | human_eye | electric_circuit | water_cycle | photosynthesis",
+      "mustAvoidIllustrations": ["atom", "molecule", "cpu"]
+    }
+  ]
+}`;
+  try {
+    const { text } = await callGeminiWithFallback(genAI, prompt, 0, fallbackGenAI);
+    return extractJson(text);
+  } catch (err) {
+    console.warn('[SemanticPlanner] Fallback without separate plan:', err.message);
+    return null;
+  }
+}
+
+function validateWhiteboardRelevance(parsed, lessonAnalysis) {
+  const errors = [];
+  if (!parsed?.scenes || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
+    return { valid: false, errors: ['Missing or empty scenes array.'] };
+  }
+
+  const domain = String(lessonAnalysis?.domain || '').toLowerCase();
+  const topicText = `${lessonAnalysis?.overallTopic || ''} ${parsed.title || ''}`.toLowerCase();
+  const isEntropyOrInfo = /entropy|shannon|information|probability|compression|encoding/i.test(topicText);
+
+  parsed.scenes.forEach((s, idx) => {
+    const elements = s?.visualSpec?.elements;
+    if (!Array.isArray(elements) || elements.length === 0) {
+      errors.push(`Scene ${idx + 1}: visualSpec.elements is empty.`);
+      return;
+    }
+    const nar = String(s.narration || '').toLowerCase();
+    for (const el of elements) {
+      if (el?.type === 'illustration') {
+        const name = String(el.name || '').toLowerCase();
+        if (isEntropyOrInfo && ['atom', 'molecule', 'water_cycle', 'plant_cell', 'animal_cell', 'human_brain'].includes(name)) {
+          errors.push(`Scene ${idx + 1}: uses unrelated illustration "${name}" for an information/entropy/compression lesson. Use "probability_distribution", "information_curve", "coordinate_graph", "barchart", or "data_compression" instead.`);
+        }
+        if (name === 'cpu' && !/cpu|processor|alu|register|hardware|instruction/i.test(nar)) {
+          errors.push(`Scene ${idx + 1}: uses "cpu" even though narration is not about CPU hardware.`);
+        }
+        if (domain === 'math_cs' && ['atom', 'molecule', 'solar_system'].includes(name) && !/atom|molecule|planet/i.test(nar)) {
+          errors.push(`Scene ${idx + 1}: uses science prop "${name}" in a math/CS lesson.`);
+        }
+      }
+    }
+  });
+
+  return { valid: errors.length === 0, errors };
 }
 
 export async function POST(request) {
@@ -1060,26 +1140,29 @@ export async function POST(request) {
 
     // Isolated PyCairo (handanim) branch ONLY for "Whiteboard animation" (type === 'story')
     if (type === 'story') {
+      const lessonAnalysis = await analyzeLessonContent(genAI, contextText, fallbackGenAI);
+      const semanticContext = lessonAnalysis
+        ? `${contextText}\n\nSEMANTIC LESSON PLAN (FOLLOW THIS TEACHING & VISUAL PLAN STRICTLY):\n${JSON.stringify(lessonAnalysis, null, 2)}`
+        : contextText;
+
       let parsed = null;
       let lastWbErr = '';
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const basePrompt = buildHandanimWhiteboardPrompt(semanticContext);
         const wbPrompt =
           attempt === 0
-            ? buildHandanimWhiteboardPrompt(contextText)
-            : `${buildHandanimWhiteboardPrompt(contextText)}\n\nPREVIOUS OUTPUT FAILED VALIDATION (${lastWbErr}). Return valid JSON with non-empty scenes and visualSpec.elements.`;
+            ? basePrompt
+            : `CRITICAL RELEVANCE & VALIDATION FIXES REQUIRED:\n${lastWbErr}\nFix every issue above and return ONLY valid JSON.\n\n${basePrompt}`;
         const { text } = await callGeminiWithFallback(genAI, wbPrompt, 0, fallbackGenAI);
         try {
           const cand = extractJson(text);
-          if (cand?.scenes && Array.isArray(cand.scenes) && cand.scenes.length > 0) {
-            const hasElements = cand.scenes.every((s) => Array.isArray(s?.visualSpec?.elements) && s.visualSpec.elements.length > 0);
-            if (hasElements) {
-              parsed = cand;
-              break;
-            }
-            lastWbErr = 'One or more scenes had empty visualSpec.elements';
-          } else {
-            lastWbErr = 'Missing scenes array';
+          const relCheck = validateWhiteboardRelevance(cand, lessonAnalysis);
+          if (relCheck.valid) {
+            parsed = cand;
+            break;
           }
+          lastWbErr = relCheck.errors.join('\n');
+          console.warn(`[WhiteboardRelevance] Attempt ${attempt + 1} failed:`, relCheck.errors);
         } catch (err) {
           lastWbErr = err.message;
         }
@@ -1113,10 +1196,11 @@ export async function POST(request) {
       return NextResponse.json(experience);
     }
 
+    const sketchLessonAnalysis = await analyzeLessonContent(genAI, contextText, fallbackGenAI);
     const narrationPlan = await generateNarration(genAI, contextText);
 
     // Stage 2: Visual Director + Validation/Repair Loop
-    const directorBasePrompt = buildVisualDirectorPrompt(narrationPlan, contextText);
+    const directorBasePrompt = buildVisualDirectorPrompt(narrationPlan, contextText, sketchLessonAnalysis);
     let storyboard = null;
     let lastErrors = [];
 
@@ -1129,7 +1213,7 @@ export async function POST(request) {
       const { text } = await callGeminiWithFallback(genAI, prompt, 0, fallbackGenAI);
       try {
         const parsed = extractJson(text);
-        const check = validateStoryboard(parsed);
+        const check = validateStoryboard(parsed, sketchLessonAnalysis);
         if (check.valid) {
           storyboard = parsed;
           break;

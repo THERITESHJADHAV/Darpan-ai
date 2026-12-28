@@ -62,7 +62,7 @@ function tokenizeNarration(narration) {
     .map((word, idx) => ({ word, startSec: idx * 0.3, endSec: (idx + 1) * 0.3 }));
 }
 
-export function validateStoryboard(storyboard) {
+export function validateStoryboard(storyboard, lessonAnalysis = null) {
   const errors = [];
   if (!storyboard || typeof storyboard !== 'object') {
     return { valid: false, errors: ['Storyboard must be a JSON object.'] };
@@ -76,6 +76,9 @@ export function validateStoryboard(storyboard) {
   }
 
   const priorActorIds = new Set();
+  const domain = String(lessonAnalysis?.domain || '').toLowerCase();
+  const topicText = `${lessonAnalysis?.overallTopic || ''} ${storyboard.title || ''}`.toLowerCase();
+  const isEntropyOrInfo = /entropy|shannon|information|probability|compression|encoding/i.test(topicText);
 
   storyboard.scenes.forEach((scene, sIdx) => {
     const prefix = `Scene[${sIdx}] (${scene?.id || 'unnamed'})`;
@@ -122,6 +125,18 @@ export function validateStoryboard(storyboard) {
       if (actor.kind === 'icon' || actor.kind === 'layered-svg') {
         if (!resolveIconKey(actor.icon)) {
           errors.push(`${prefix}: actor "${actor.id}" requests unsupported icon "${actor.icon}".`);
+        } else {
+          const iconKey = String(actor.icon || '').toLowerCase();
+          const narLower = String(scene.narration || '').toLowerCase();
+          if (isEntropyOrInfo && ['atom', 'cell', 'plant-cell', 'animal-cell', 'leaf', 'tree'].includes(iconKey)) {
+            errors.push(`${prefix}: actor "${actor.id}" uses unrelated icon "${iconKey}" for an entropy/information lesson.`);
+          }
+          if (iconKey === 'cpu' && !/cpu|processor|alu|register|hardware|instruction/i.test(narLower)) {
+            errors.push(`${prefix}: actor "${actor.id}" uses "cpu" icon even though narration is not about CPU hardware.`);
+          }
+          if (domain === 'math_cs' && ['atom', 'leaf', 'tree', 'plant-cell'].includes(iconKey) && !/atom|leaf|tree|cell/i.test(narLower)) {
+            errors.push(`${prefix}: actor "${actor.id}" uses unrelated science icon "${iconKey}" in a math/CS lesson.`);
+          }
         }
       }
       if (actor.kind === 'custom-svg') {

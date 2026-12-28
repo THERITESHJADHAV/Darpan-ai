@@ -277,6 +277,8 @@ def _eval_math_expr(expr: str):
         "abs": abs,
         "exp": pymath.exp,
         "log": pymath.log,
+        "log2": pymath.log2,
+        "log10": pymath.log10,
         "pi": pymath.pi,
         "e": pymath.e,
         "pow": pow,
@@ -286,7 +288,8 @@ def _eval_math_expr(expr: str):
     def fn(x_val: float) -> float:
         safe_ns["x"] = float(x_val)
         try:
-            return float(eval(clean, {"__builtins__": {}}, safe_ns))
+            val = float(eval(clean, {"__builtins__": {}}, safe_ns))
+            return val if pymath.isfinite(val) else 0.0
         except Exception:
             return 0.0
 
@@ -456,7 +459,7 @@ def build_primitive_drawables(el: dict) -> list[tuple[object, float, dict]]:
         col = resolve_color(el.get("color"), TYPO_COLORS["MAIN_TEXT"])
         curr_y = y
         for item in items[:6]:
-            fmt_item = format_chemical_notation(str(item))
+            fmt_item = format_chemical_notation(str(item)).lstrip("-•* ").strip()
             lines = _TYPO.wrap(f"- {fmt_item}", max_w, fsize, "kalam", "normal")[:3]
             if curr_y > 590 or not lines:
                 break
@@ -503,16 +506,32 @@ def build_primitive_drawables(el: dict) -> list[tuple[object, float, dict]]:
         out.append((LineChart(values=values, labels=labels, position=(x, y), width=w, height=h, title=el.get("title"), color=resolve_color(el.get("color"), BLUE), font_size=19), 2.4, meta))
 
     elif el_type == "coordinate_graph":
-        x, y = clamp_pos(el.get("x", 180), el.get("y", 190), max_x=820, max_y=460)
-        w = min(620.0, max(260.0, float(el.get("width", 480))))
-        h = min(380.0, max(200.0, float(el.get("height", 320))))
+        x, y = clamp_pos(el.get("x", 60), el.get("y", 140), max_x=820, max_y=460)
+        w = min(620.0, max(280.0, float(el.get("width", 560))))
+        h = min(440.0, max(220.0, float(el.get("height", 390))))
         xr = tuple(map(float, el.get("xRange", [-5, 5])[:2]))
         yr = tuple(map(float, el.get("yRange", [-4, 10])[:2]))
-        axes = Axes(x_range=xr, y_range=yr, width=w, height=h, position=(x, y), include_numbers=True, x_label=el.get("xLabel", "x"), y_label=el.get("yLabel", "y"), font_size=17, stroke_style=StrokeStyle(color=NAVY, width=2.0))
-        out.append((axes, 1.5, meta))
+        axes = Axes(x_range=xr, y_range=yr, width=w, height=h, position=(x, y), include_numbers=True, x_label=el.get("xLabel", "x"), y_label=el.get("yLabel", "y"), font_size=18, stroke_style=StrokeStyle(color=NAVY, width=2.2))
+        out.append((axes, 1.3, meta))
         fn = _eval_math_expr(el.get("equation", "x**2"))
-        fg = FunctionGraph(func=fn, axes=axes, color=resolve_color(el.get("color"), BLUE), stroke_width=3.0)
-        out.append((fg, 1.6, meta))
+        curve_xr = (max(xr[0], 0.06), xr[1]) if "log" in str(el.get("equation", "")).lower() and xr[0] <= 0 else xr
+        fg = FunctionGraph(func=fn, axes=axes, x_range=curve_xr, color=resolve_color(el.get("color"), BLUE), stroke_width=3.2)
+        out.append((fg, 1.4, meta))
+        for pt in (el.get("points") or [])[:5]:
+            if not isinstance(pt, dict):
+                continue
+            px_val = float(pt.get("x", 0.5))
+            py_val = float(pt.get("y", fn(px_val)))
+            sx = x + ((px_val - xr[0]) / max(1e-6, xr[1] - xr[0])) * w
+            sy = y + h - ((py_val - yr[0]) / max(1e-6, yr[1] - yr[0])) * h
+            pt_col = resolve_color(pt.get("color"), TYPO_COLORS["WARNING"])
+            out.append((Circle(center=(sx, sy), radius=8, stroke_style=StrokeStyle(color=NAVY, width=2.0), fill_style=FillStyle(color=pt_col, opacity=0.95)), 0.35, meta))
+            lbl = str(pt.get("label") or "").strip()
+            if lbl:
+                lw, _ = measure_text(lbl, 22)
+                lx = (sx - lw - 12) if (px_val >= (xr[0] + (xr[1] - xr[0]) * 0.78)) else (sx + 12)
+                ly = sy - 26 if py_val <= (yr[0] + (yr[1] - yr[0]) * 0.15) else sy - 10
+                out.append((SolidHandwrittenText(lbl, position=(lx, ly), font_size=22, color=pt_col, weight="bold"), 0.45, meta))
 
     elif el_type == "piechart":
         values = [max(0.01, float(v)) for v in (el.get("values") or [40, 35, 25])]

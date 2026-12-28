@@ -823,6 +823,116 @@ def _draw_chirality_summary(el):
     return items
 
 
+def _draw_probability_distribution(el):
+    """Compare Fair Coin (0.5 / 0.5 -> Max Entropy) vs Biased Coin (0.9 / 0.1 -> Low Entropy)."""
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    # Left: Fair Coin (p=0.5, 0.5)
+    add_text(items, (0.26, 0.08), "Fair Coin (Max Uncertainty)", TYPO_COLORS["KEYWORD"], 24)
+    items.append((Circle(center=(px(0.18), py(0.24)), radius=28, stroke_style=StrokeStyle(color=BLUE, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.7)), 0.45, meta))
+    add_text(items, (0.18, 0.24), "H", TYPO_COLORS["HEADING"], 24)
+    items.append((Circle(center=(px(0.34), py(0.24)), radius=28, stroke_style=StrokeStyle(color=BLUE, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.7)), 0.45, meta))
+    add_text(items, (0.34, 0.24), "T", TYPO_COLORS["HEADING"], 24)
+    # Probability bars (0.5, 0.5)
+    items.append((Rectangle(top_left=(px(0.13), py(0.50)), width=w * 0.10, height=h * 0.24, stroke_style=StrokeStyle(color=BLUE, width=2.4), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.8)), 0.4, meta))
+    add_text(items, (0.18, 0.43), "0.5", TYPO_COLORS["KEYWORD"], 22)
+    items.append((Rectangle(top_left=(px(0.29), py(0.50)), width=w * 0.10, height=h * 0.24, stroke_style=StrokeStyle(color=BLUE, width=2.4), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.8)), 0.4, meta))
+    add_text(items, (0.34, 0.43), "0.5", TYPO_COLORS["KEYWORD"], 22)
+    add_text(items, (0.26, 0.84), "H(X) = 1.0 bit (Max)", TYPO_COLORS["CORRECT"], 24)
+
+    # Divider
+    items.append((Line(start=(px(0.50), py(0.10)), end=(px(0.50), py(0.88)), stroke_style=StrokeStyle(color=GRAY, width=2.0)), 0.25, meta))
+
+    # Right: Biased Coin (p=0.9, 0.1)
+    add_text(items, (0.74, 0.08), "Biased Coin (Predictable)", TYPO_COLORS["WARNING"], 24)
+    items.append((Circle(center=(px(0.66), py(0.24)), radius=28, stroke_style=StrokeStyle(color=ORANGE, width=2.6), fill_style=FillStyle(color=PASTEL_ORANGE, opacity=0.7)), 0.45, meta))
+    add_text(items, (0.66, 0.24), "H", TYPO_COLORS["WARNING"], 24)
+    items.append((Circle(center=(px(0.82), py(0.24)), radius=28, stroke_style=StrokeStyle(color=GRAY, width=2.2), fill_style=FillStyle(color=PASTEL_YELLOW, opacity=0.5)), 0.45, meta))
+    add_text(items, (0.82, 0.24), "T", TYPO_COLORS["SUPPORTING"], 24)
+    # Probability bars (0.9 vs 0.1)
+    items.append((Rectangle(top_left=(px(0.61), py(0.36)), width=w * 0.10, height=h * 0.38, stroke_style=StrokeStyle(color=ORANGE, width=2.4), fill_style=FillStyle(color=PASTEL_ORANGE, opacity=0.85)), 0.4, meta))
+    add_text(items, (0.66, 0.32), "0.9", TYPO_COLORS["WARNING"], 22)
+    items.append((Rectangle(top_left=(px(0.77), py(0.68)), width=w * 0.10, height=h * 0.06, stroke_style=StrokeStyle(color=GRAY, width=2.2), fill_style=FillStyle(color=PASTEL_YELLOW, opacity=0.8)), 0.3, meta))
+    add_text(items, (0.82, 0.62), "0.1", TYPO_COLORS["SUPPORTING"], 22)
+    add_text(items, (0.74, 0.84), "H(X) = 0.47 bits (Low)", TYPO_COLORS["WARNING"], 24)
+    return items
+
+
+def _draw_information_curve(el):
+    """Plot I(x) = -log2(p(x)) with highlighted points p=1, 0.5, 0.25."""
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    axes = Axes(x_range=(0.0, 1.05), y_range=(0.0, 4.2), width=w * 0.78, height=h * 0.76, position=(px(0.14), py(0.12)), include_numbers=True, x_label="Probability p(x)", y_label="Info I(x) bits", font_size=18, stroke_style=StrokeStyle(color=NAVY, width=2.2))
+    items.append((axes, 1.2, meta))
+    fg = FunctionGraph(func=lambda p: -pymath.log2(max(0.06, p)), axes=axes, x_range=(0.07, 1.0), color=BLUE, stroke_width=3.2)
+    items.append((fg, 1.3, meta))
+    pts = [(1.0, 0.0, "p=1 -> 0 bits", TYPO_COLORS["CORRECT"]), (0.5, 1.0, "p=0.5 -> 1 bit", TYPO_COLORS["KEYWORD"]), (0.25, 2.0, "p=0.25 -> 2 bits", TYPO_COLORS["WARNING"])]
+    for pv, iv, lbl, col in pts:
+        sx = px(0.14) + (pv / 1.05) * (w * 0.78)
+        sy = py(0.12) + (h * 0.76) - (iv / 4.2) * (h * 0.76)
+        items.append((Circle(center=(sx, sy), radius=8, stroke_style=StrokeStyle(color=NAVY, width=2.0), fill_style=FillStyle(color=col, opacity=0.95)), 0.35, meta))
+        add_text(items, ((sx - x) / w + 0.14, (sy - y) / h - 0.04), lbl, col, 22, center=False)
+    return items
+
+
+def _draw_data_compression(el):
+    """Show lossless run-length encoding: AAAAABBBCC (10 chars) -> 5A3B2C (6 chars)."""
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    add_text(items, (0.50, 0.10), "Original Data (10 symbols)", TYPO_COLORS["WARNING"], 24)
+    items.append((RoundedRectangle(top_left=(px(0.10), py(0.18)), width=w * 0.80, height=h * 0.16, border_radius=0.15, stroke_style=StrokeStyle(color=RED, width=2.4), fill_style=FillStyle(color=PASTEL_RED, opacity=0.45)), 0.65, meta))
+    add_text(items, (0.50, 0.26), "A A A A A B B B C C", TYPO_COLORS["MAIN_TEXT"], 26)
+
+    items.append((Arrow(start_point=(px(0.50), py(0.36)), end_point=(px(0.50), py(0.50)), stroke_style=StrokeStyle(color=BLUE, width=2.8)), 0.45, meta))
+    add_text(items, (0.72, 0.43), "Entropy Encoding", TYPO_COLORS["KEYWORD"], 22)
+
+    add_text(items, (0.50, 0.56), "Compressed Data (6 symbols)", TYPO_COLORS["CORRECT"], 24)
+    items.append((RoundedRectangle(top_left=(px(0.22), py(0.64)), width=w * 0.56, height=h * 0.16, border_radius=0.15, stroke_style=StrokeStyle(color=GREEN, width=2.6), fill_style=FillStyle(color=PASTEL_GREEN, opacity=0.55)), 0.65, meta))
+    add_text(items, (0.50, 0.72), "5A  3B  2C", TYPO_COLORS["CORRECT"], 28)
+    add_text(items, (0.50, 0.90), "Entropy H(X) sets the lossless compression limit", TYPO_COLORS["HEADING"], 22)
+    return items
+
+
+def _draw_binary_search(el):
+    """Sorted array with low, mid, high pointers."""
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    vals = params.get("values") or [4, 11, 18, 25, 33, 42, 56]
+    n = min(len(vals), 7)
+    box_w = (w * 0.86) / n
+    add_text(items, (0.50, 0.14), "Target = 33 (Compare Middle Element)", TYPO_COLORS["KEYWORD"], 24)
+    for i, v in enumerate(vals[:n]):
+        bx = px(0.07) + i * box_w
+        is_mid = (i == n // 2)
+        fill = PASTEL_YELLOW if is_mid else PASTEL_BLUE
+        col = ORANGE if is_mid else BLUE
+        items.append((Rectangle(top_left=(bx, py(0.36)), width=box_w - 6, height=h * 0.22, stroke_style=StrokeStyle(color=col, width=2.4), fill_style=FillStyle(color=fill, opacity=0.75)), 0.3, meta))
+        add_text(items, ((bx - x + box_w / 2) / w, 0.47), str(v), TYPO_COLORS["MAIN_TEXT"], 24)
+    add_text(items, (0.12, 0.72), "low", TYPO_COLORS["SUPPORTING"], 22)
+    add_text(items, (0.50, 0.72), "mid (25 < 33 -> go right)", TYPO_COLORS["WARNING"], 22)
+    add_text(items, (0.88, 0.72), "high", TYPO_COLORS["SUPPORTING"], 22)
+    return items
+
+
+def _draw_database_normalization(el):
+    """1NF repeating table split into 3NF related tables."""
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    add_text(items, (0.24, 0.12), "Unnormalized (Redundant)", TYPO_COLORS["WARNING"], 22)
+    items.append((RoundedRectangle(top_left=(px(0.06), py(0.20)), width=w * 0.36, height=h * 0.50, border_radius=0.1, stroke_style=StrokeStyle(color=RED, width=2.4), fill_style=FillStyle(color=PASTEL_RED, opacity=0.35)), 0.6, meta))
+    add_text(items, (0.24, 0.34), "Student + Dept + Room", TYPO_COLORS["MAIN_TEXT"], 20)
+    add_text(items, (0.24, 0.50), "(Repeated Dept Info)", TYPO_COLORS["WARNING"], 19)
+
+    items.append((Arrow(start_point=(px(0.43), py(0.45)), end_point=(px(0.55), py(0.45)), stroke_style=StrokeStyle(color=BLUE, width=2.8)), 0.4, meta))
+
+    add_text(items, (0.76, 0.12), "Normalized (3NF Tables)", TYPO_COLORS["CORRECT"], 22)
+    items.append((RoundedRectangle(top_left=(px(0.57), py(0.20)), width=w * 0.37, height=h * 0.22, border_radius=0.1, stroke_style=StrokeStyle(color=GREEN, width=2.4), fill_style=FillStyle(color=PASTEL_GREEN, opacity=0.45)), 0.5, meta))
+    add_text(items, (0.755, 0.31), "Students (ID, Name, DeptID)", TYPO_COLORS["MAIN_TEXT"], 19)
+    items.append((RoundedRectangle(top_left=(px(0.57), py(0.52)), width=w * 0.37, height=h * 0.22, border_radius=0.1, stroke_style=StrokeStyle(color=BLUE, width=2.4), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.45)), 0.5, meta))
+    add_text(items, (0.755, 0.63), "Departments (DeptID, Room)", TYPO_COLORS["MAIN_TEXT"], 19)
+    return items
+
+
 def _draw_generic_composite(el, name: str):
     """Fallback composite illustration (never an empty labeled box)."""
     x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
@@ -892,6 +1002,12 @@ _BUILDERS = {
     "receptor_binding": _draw_receptor_binding,
     "biological_interaction": _draw_receptor_binding,
     "chirality_summary": _draw_chirality_summary,
+    "probability_distribution": _draw_probability_distribution,
+    "shannon_entropy": _draw_probability_distribution,
+    "information_curve": _draw_information_curve,
+    "data_compression": _draw_data_compression,
+    "binary_search": _draw_binary_search,
+    "database_normalization": _draw_database_normalization,
 }
 
 ILLUSTRATION_REGISTRY = {
@@ -925,6 +1041,11 @@ ILLUSTRATION_REGISTRY = {
     "stereoisomers": {"category": "chemistry", "params": ["showLabels"]},
     "receptor_binding": {"category": "chemistry", "params": ["showLabels"]},
     "chirality_summary": {"category": "chemistry", "params": ["showLabels"]},
+    "probability_distribution": {"category": "math_cs", "params": ["showLabels"]},
+    "information_curve": {"category": "math_cs", "params": ["showLabels"]},
+    "data_compression": {"category": "cs", "params": ["showLabels"]},
+    "binary_search": {"category": "cs", "params": ["values"]},
+    "database_normalization": {"category": "cs", "params": ["showLabels"]},
 }
 
 
