@@ -449,29 +449,29 @@ def build_primitive_drawables(el: dict) -> list[tuple[object, float, dict]]:
     elif el_type in ("text", "multiline_text"):
         txt = str(el.get("text") or el.get("label") or "").strip()
         if txt:
-            x, y = clamp_pos(el.get("x", 100), el.get("y", 220), max_x=1140, max_y=640)
-            fsize = int(el.get("font_size", 26))
-            max_w = float(el.get("width", min(620.0, 1220.0 - x)))
-            lines = wrap_text_to_width(txt, max_w, fsize)[:6]
-            ss = make_stroke(el, BLACK, 1.9)
+            x, y = clamp_pos(el.get("x", 100), el.get("y", 140), max_x=1140, max_y=650)
+            fsize = max(26, int(el.get("font_size", 27)))
+            max_w = float(el.get("width", min(520.0, 1230.0 - x)))
+            lines = wrap_text_to_width(txt, max_w, fsize)[:5]
+            ss = make_stroke(el, BLACK, 1.65)
             for li, lstr in enumerate(lines):
-                out.append((Text(lstr, position=(x, y + li * (fsize * 1.4)), font_size=fsize, stroke_style=ss), 0.75, meta))
+                out.append((Text(lstr, position=(x, y + li * (fsize * 1.35)), font_size=fsize, font_name="noto_sans_math", stroke_style=ss), 0.75, meta))
 
     elif el_type == "bullets":
         items = el.get("items") or []
-        x, y = clamp_pos(el.get("x", 100), el.get("y", 190), max_x=1080, max_y=580)
-        fsize = int(el.get("font_size", 24))
-        max_w = float(el.get("width", min(520.0, 1220.0 - x)))
-        ss = make_stroke(el, BLACK, 1.85)
+        x, y = clamp_pos(el.get("x", 700), el.get("y", 160), max_x=1080, max_y=580)
+        fsize = max(26, int(el.get("font_size", 26)))
+        max_w = float(el.get("width", min(520.0, 1230.0 - x)))
+        ss = make_stroke(el, BLACK, 1.6)
         curr_y = y
-        for item in items[:7]:
+        for item in items[:6]:
             lines = wrap_text_to_width(f"• {str(item)}", max_w, fsize)[:3]
             for li, lstr in enumerate(lines):
-                if curr_y > 670:
+                if curr_y > 605:
                     break
-                out.append((Text(lstr if li == 0 else f"  {lstr}", position=(x, curr_y), font_size=fsize, stroke_style=ss), 0.8, meta))
-                curr_y += fsize * 1.38
-            curr_y += 8.0
+                out.append((Text(lstr if li == 0 else f"  {lstr}", position=(x, curr_y), font_size=fsize, font_name="noto_sans_math", stroke_style=ss), 0.8, meta))
+                curr_y += fsize * 1.34
+            curr_y += 10.0
 
     elif el_type == "math":
         latex = str(el.get("latex") or el.get("text") or "").strip()
@@ -546,10 +546,19 @@ def build_primitive_drawables(el: dict) -> list[tuple[object, float, dict]]:
         out.append((CurlyBrace(target_or_p1=p1, p2=p2, direction=str(el.get("direction", "down")), label=el.get("label"), font_size=int(el.get("font_size", 22)), stroke_style=make_stroke(el, NAVY, 2.0)), 0.7, meta))
 
     elif el_type == "highlight":
-        x, y = clamp_pos(el.get("x", 160), el.get("y", 260), max_x=1140, max_y=640)
-        w = float(el.get("width", 220))
-        h = float(el.get("height", 48))
-        out.append((HighlightMarker(target=(x, y, x + w, y + h), color=resolve_color(el.get("color"), YELLOW), opacity=0.38), 0.5, meta))
+        x, y = clamp_pos(el.get("x", 160), el.get("y", 260), max_x=1140, max_y=660)
+        txt = str(el.get("text") or "").strip()
+        fsize = max(26, int(el.get("font_size", 26)))
+        if txt:
+            tw, th = measure_text(txt, fsize)
+            w = tw + 30.0
+            h = th + 14.0
+        else:
+            w = float(el.get("width", 220))
+            h = float(el.get("height", 44))
+        out.append((HighlightMarker(target=(x - 6, y - 4, x + w, y + h), color=resolve_color(el.get("color"), YELLOW), opacity=0.40), 0.45, meta))
+        if txt:
+            out.append((Text(txt, position=(x + 6, y + 3), font_size=fsize, font_name="noto_sans_math", stroke_style=StrokeStyle(color=NAVY, width=1.8)), 0.65, meta))
 
     elif el_type == "underline":
         x, y = clamp_pos(el.get("x", 160), el.get("y", 300), max_x=1140, max_y=660)

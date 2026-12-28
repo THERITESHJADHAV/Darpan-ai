@@ -47,21 +47,21 @@ def build_drawables(spec: dict, duration: float) -> list[tuple[object, float, di
         drawables.append((
             Text(
                 title,
-                position=(54, 42),
-                font_size=40,
-                stroke_style=StrokeStyle(color=NAVY, width=2.4),
+                position=(60, 32),
+                font_size=44,
+                stroke_style=StrokeStyle(color=NAVY, width=2.5),
             ),
-            0.75,
+            0.65,
             title_meta,
         ))
-        line_end_x = min(1220, 54 + max(200, len(title) * 21))
+        line_end_x = min(1220, 60 + max(240, len(title) * 22))
         drawables.append((
             handanim.Line(
-                start=(54, 96),
-                end=(line_end_x, 96),
-                stroke_style=StrokeStyle(color=BLUE, width=2.2),
+                start=(60, 88),
+                end=(line_end_x, 88),
+                stroke_style=StrokeStyle(color=BLUE, width=2.5),
             ),
-            0.25,
+            0.2,
             title_meta,
         ))
 
@@ -132,7 +132,9 @@ def render_scene(spec_path: str, output_mp4: str) -> None:
     )
 
     weighted_drawables = build_drawables(spec, duration)
-    draw_window = max(2.2, duration - 0.45)
+    # Leave a study hold at the end so the completed diagram stays readable
+    hold_sec = 1.1 if duration >= 5.0 else 0.55
+    draw_window = max(2.2, duration - hold_sec)
     total_weight = sum(w for _, w, _ in weighted_drawables) or 1.0
 
     cursor_t = 0.0
@@ -155,11 +157,11 @@ def render_scene(spec_path: str, output_mp4: str) -> None:
         cam_dur = min(1.8, duration - cam_start - 0.35)
         if cam_dur > 0.4:
             if anim_hint == "panLeft":
-                cam_data = {"to_xrange": (-24, 1256), "to_yrange": (0, 720)}
+                cam_data = {"to_xrange": (-16, 1264), "to_yrange": (0, 720)}
             elif anim_hint == "panRight":
-                cam_data = {"to_xrange": (24, 1304), "to_yrange": (0, 720)}
+                cam_data = {"to_xrange": (16, 1296), "to_yrange": (0, 720)}
             else:
-                cam_data = {"to_xrange": (28, 1252), "to_yrange": (16, 704)}
+                cam_data = {"to_xrange": (12, 1268), "to_yrange": (8, 712)}
             scene.add(CameraAnimation(start_time=round(cam_start, 3), duration=round(cam_dur, 3), data=cam_data))
 
     scene.render(

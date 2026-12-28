@@ -1,4 +1,5 @@
 from .illustrations import ILLUSTRATION_REGISTRY
+from .primitives import wrap_text_to_width
 
 SUPPORTED_LAYOUTS = (
     "diagram_with_notes",
@@ -13,7 +14,29 @@ SUPPORTED_LAYOUTS = (
 CANVAS_W = 1280.0
 CANVAS_H = 720.0
 SAFE_MARGIN = 40.0
-HEADER_BOTTOM_Y = 128.0
+HEADER_BOTTOM_Y = 120.0
+
+
+def _estimate_text_block_height(el: dict) -> float:
+    el_type = str(el.get("type", "")).lower().strip()
+    max_w = float(el.get("width", 520.0))
+    if el_type == "bullets":
+        fsize = max(26, int(el.get("font_size", 26)))
+        total_h = 0.0
+        for item in (el.get("items") or [])[:6]:
+            lines = wrap_text_to_width(f"• {str(item)}", max_w, fsize)[:3]
+            total_h += len(lines) * (fsize * 1.34) + 10.0
+        return max(52.0, total_h)
+    if el_type in ("text", "multiline_text"):
+        fsize = max(26, int(el.get("font_size", 27)))
+        txt = str(el.get("text") or el.get("label") or "").strip()
+        lines = wrap_text_to_width(txt, max_w, fsize)[:5]
+        return max(40.0, len(lines) * (fsize * 1.35) + 14.0)
+    if el_type == "callout":
+        return 86.0
+    if el_type == "highlight":
+        return 54.0
+    return float(el.get("height", 80.0))
 
 
 def _clamp_element_bounds(el: dict) -> None:
@@ -21,73 +44,76 @@ def _clamp_element_bounds(el: dict) -> None:
     if "x" in el:
         el["x"] = max(SAFE_MARGIN, min(float(el["x"]), CANVAS_W - 140.0))
     if "y" in el:
-        el["y"] = max(HEADER_BOTTOM_Y, min(float(el["y"]), CANVAS_H - 90.0))
+        el["y"] = max(HEADER_BOTTOM_Y, min(float(el["y"]), CANVAS_H - 72.0))
     if "width" in el and "x" in el:
         el["width"] = max(80.0, min(float(el["width"]), CANVAS_W - SAFE_MARGIN - float(el["x"])))
     if "height" in el and "y" in el:
-        el["height"] = max(50.0, min(float(el["height"]), CANVAS_H - SAFE_MARGIN - float(el["y"])))
+        el["height"] = max(40.0, min(float(el["height"]), CANVAS_H - 28.0 - float(el["y"])))
     if el_type == "illustration":
         el.setdefault("x", 60.0)
-        el.setdefault("y", 145.0)
-        el.setdefault("width", 620.0)
-        el.setdefault("height", 410.0)
+        el.setdefault("y", 124.0)
+        el.setdefault("width", 590.0)
+        el.setdefault("height", 470.0)
         el["x"] = max(SAFE_MARGIN, min(float(el["x"]), CANVAS_W - 320.0))
         el["y"] = max(HEADER_BOTTOM_Y, min(float(el["y"]), CANVAS_H - 220.0))
         el["width"] = max(260.0, min(float(el["width"]), CANVAS_W - SAFE_MARGIN - float(el["x"])))
-        el["height"] = max(200.0, min(float(el["height"]), CANVAS_H - SAFE_MARGIN - float(el["y"])))
+        el["height"] = max(220.0, min(float(el["height"]), CANVAS_H - SAFE_MARGIN - float(el["y"])))
 
 
 def apply_layout_and_repair(spec: dict) -> dict:
     """
     Ensure elements fit cleanly on the 1280x720 whiteboard according to `layout`,
-    without overlapping the heading or clipping off-canvas.
+    using Cairo text metrics to stack explanation blocks without overlaps.
     """
     visual_spec = spec.get("visualSpec") or {}
     layout = str(visual_spec.get("layout") or "diagram_with_notes").lower().strip()
     elements = [e for e in (visual_spec.get("elements") or []) if isinstance(e, dict)]
 
     illustrations = [e for e in elements if str(e.get("type", "")).lower() in ("illustration", "coordinate_graph", "barchart", "linechart", "piechart", "flowchart", "table")]
-    notes = [e for e in elements if str(e.get("type", "")).lower() in ("bullets", "text", "multiline_text", "callout")]
+    takeaways = [e for e in elements if str(e.get("type", "")).lower() in ("highlight", "callout") and str(e.get("role", "")).lower() == "takeaway"]
+    notes = [e for e in elements if str(e.get("type", "")).lower() in ("bullets", "text", "multiline_text", "callout", "highlight") and e not in takeaways]
 
-    if layout == "diagram_with_notes" and len(illustrations) == 1 and notes:
+    if layout == "diagram_with_notes" and len(illustrations) == 1 and (notes or takeaways):
         ill = illustrations[0]
-        ill["x"] = 50.0
-        ill["y"] = 148.0
-        ill["width"] = 660.0
-        ill["height"] = 430.0
-        note_y = 175.0
+        ill["x"] = 48.0
+        ill["y"] = 116.0
+        ill["width"] = 622.0
+        ill["height"] = 490.0
+        note_y = 128.0
         for n in notes:
-            if str(n.get("type", "")).lower() == "callout":
-                n["x"] = 740.0
-                n["y"] = min(560.0, note_y)
-            else:
-                n["x"] = 740.0
-                n["y"] = note_y
-                n["width"] = 490.0
-                note_y += 170.0 if n.get("type") == "bullets" else 110.0
+            n["x"] = 700.0
+            n["width"] = 524.0
+            n["y"] = min(565.0, note_y)
+            note_y += _estimate_text_block_height(n) + 16.0
+        for tk in takeaways:
+            tk["x"] = 60.0
+            tk["y"] = 628.0
 
     elif layout in ("architecture", "concept_explanation") and len(illustrations) == 1:
         ill = illustrations[0]
-        ill["x"] = 150.0
-        ill["y"] = 142.0
-        ill["width"] = 960.0
-        ill["height"] = 420.0
-        note_x = 80.0
+        ill["x"] = 110.0
+        ill["y"] = 124.0
+        ill["width"] = 1060.0
+        ill["height"] = 450.0
+        note_x = 60.0
         for n in notes:
             n["x"] = note_x
-            n["y"] = 585.0
-            n["width"] = 520.0
-            note_x += 560.0
+            n["y"] = 588.0
+            n["width"] = 540.0
+            note_x += 580.0
+        for tk in takeaways:
+            tk["x"] = 60.0
+            tk["y"] = 628.0
 
     elif layout == "comparison" and len(illustrations) >= 2:
         illustrations[0]["x"] = 50.0
-        illustrations[0]["y"] = 150.0
+        illustrations[0]["y"] = 130.0
         illustrations[0]["width"] = 560.0
-        illustrations[0]["height"] = 330.0
+        illustrations[0]["height"] = 350.0
         illustrations[1]["x"] = 660.0
-        illustrations[1]["y"] = 150.0
+        illustrations[1]["y"] = 130.0
         illustrations[1]["width"] = 560.0
-        illustrations[1]["height"] = 330.0
+        illustrations[1]["height"] = 350.0
         for idx, n in enumerate(notes[:2]):
             n["x"] = 60.0 if idx == 0 else 670.0
             n["y"] = 505.0

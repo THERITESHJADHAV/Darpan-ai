@@ -1008,6 +1008,7 @@ PREFER "type": "illustration" for recognizable objects instead of building them 
 
 Supported "type": "illustration" names:
 - Biology/Science: "human_brain", "human_heart", "human_lungs", "human_eye", "plant_cell", "animal_cell", "neuron", "dna_helix", "mitochondria", "atom", "molecule", "solar_system", "water_cycle", "photosynthesis"
+- Chemistry: "chirality", "enantiomers", "stereoisomers", "receptor_binding", "chirality_summary"
 - Computer Science: "cpu", "gpu", "database", "client_server", "neural_network", "transformer", "binary_search_tree", "linked_list"
 - Physics/Math: "electric_circuit", "quadratic_graph", "projectile_motion", "wave_motion"
 

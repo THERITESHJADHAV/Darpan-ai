@@ -63,7 +63,7 @@ def _ctx_helpers(el: dict):
     def py(v: float) -> float:
         return y + v * h
 
-    def add_leader(items: list, target_uv, text_uv, text_str: str, color=NAVY, font_size=18, weight=0.55):
+    def add_leader(items: list, target_uv, text_uv, text_str: str, color=NAVY, font_size=20, weight=0.55):
         if not show_labels or not text_str:
             return
         tx, ty = px(text_uv[0]), py(text_uv[1])
@@ -76,15 +76,15 @@ def _ctx_helpers(el: dict):
             lx = min(1240.0 - lw, tx + 4)
         else:
             lx = max(32.0, tx - lw / 2.0)
-        items.append((Text(text_str, position=(lx, ty - font_size * 0.55), font_size=font_size, stroke_style=StrokeStyle(color=color, width=1.75)), weight * 0.65, meta))
+        items.append((Text(text_str, position=(lx, ty - font_size * 0.55), font_size=font_size, font_name="noto_sans_math", stroke_style=StrokeStyle(color=color, width=1.55)), weight * 0.65, meta))
 
-    def add_text(items: list, uv, text_str: str, color=NAVY, font_size=18, center=True, weight=0.5):
+    def add_text(items: list, uv, text_str: str, color=NAVY, font_size=20, center=True, weight=0.5):
         if not show_labels or not text_str:
             return
         tx, ty = px(uv[0]), py(uv[1])
         lw, _ = measure_text(text_str, font_size)
         lx = tx - lw / 2.0 if center else tx
-        items.append((Text(text_str, position=(max(32.0, min(1240.0 - lw, lx)), ty - font_size * 0.5), font_size=font_size, stroke_style=StrokeStyle(color=color, width=1.75)), weight, meta))
+        items.append((Text(text_str, position=(max(32.0, min(1240.0 - lw, lx)), ty - font_size * 0.5), font_size=font_size, font_name="noto_sans_math", stroke_style=StrokeStyle(color=color, width=1.55)), weight, meta))
 
     return x, y, w, h, params, show_labels, meta, px, py, add_leader, add_text
 
@@ -96,41 +96,52 @@ def _ctx_helpers(el: dict):
 def _draw_human_brain(el):
     x, y, w, h, params, _, meta, px, py, add_leader, _ = _ctx_helpers(el)
     items = []
-    # Main cerebrum organic silhouette
+    # Anatomically recognizable side-view cerebrum (frontal, parietal, occipital, temporal lobe + Sylvian notch)
     cerebrum_pts = (
-        sample_cubic_bezier((px(0.22), py(0.62)), (px(0.12), py(0.45)), (px(0.16), py(0.18)), (px(0.42), py(0.14)))
-        + sample_cubic_bezier((px(0.42), py(0.14)), (px(0.68), py(0.10)), (px(0.86), py(0.24)), (px(0.84), py(0.50)))[1:]
-        + sample_cubic_bezier((px(0.84), py(0.50)), (px(0.82), py(0.64)), (px(0.66), py(0.66)), (px(0.54), py(0.62)))[1:]
-        + sample_cubic_bezier((px(0.54), py(0.62)), (px(0.42), py(0.68)), (px(0.30), py(0.68)), (px(0.22), py(0.62)))[1:]
+        sample_cubic_bezier((px(0.20), py(0.56)), (px(0.11), py(0.42)), (px(0.15), py(0.16)), (px(0.42), py(0.13)))
+        + sample_cubic_bezier((px(0.42), py(0.13)), (px(0.70), py(0.10)), (px(0.87), py(0.24)), (px(0.85), py(0.48)))[1:]
+        + sample_cubic_bezier((px(0.85), py(0.48)), (px(0.83), py(0.60)), (px(0.70), py(0.62)), (px(0.56), py(0.58)))[1:]
+        + sample_cubic_bezier((px(0.56), py(0.58)), (px(0.48), py(0.65)), (px(0.38), py(0.66)), (px(0.32), py(0.62)))[1:]
+        + sample_cubic_bezier((px(0.32), py(0.62)), (px(0.25), py(0.62)), (px(0.21), py(0.60)), (px(0.20), py(0.56)))[1:]
     )
-    items.append((Polygon(points=cerebrum_pts, stroke_style=StrokeStyle(color=NAVY, width=2.8), fill_style=FillStyle(color=PASTEL_RED, opacity=0.45)), 1.6, meta))
+    items.append((Polygon(points=cerebrum_pts, stroke_style=StrokeStyle(color=NAVY, width=3.0), fill_style=FillStyle(color=PASTEL_RED, opacity=0.42)), 1.5, meta))
 
-    # Cerebellum (posterior lower lobe with horizontal striations)
-    cereb_pts = sample_cubic_bezier((px(0.56), py(0.63)), (px(0.74), py(0.60)), (px(0.80), py(0.76)), (px(0.64), py(0.80))) + sample_cubic_bezier((px(0.64), py(0.80)), (px(0.52), py(0.80)), (px(0.50), py(0.68)), (px(0.56), py(0.63)))[1:]
-    items.append((Polygon(points=cereb_pts, stroke_style=StrokeStyle(color=PURPLE, width=2.4), fill_style=FillStyle(color=PASTEL_PURPLE, opacity=0.6)), 1.0, meta))
-    for fy in (0.68, 0.72, 0.76):
-        items.append((Line(start=(px(0.55), py(fy)), end=(px(0.73), py(fy)), stroke_style=StrokeStyle(color=PURPLE, width=1.4)), 0.25, meta))
+    # Cerebellum tucked under occipital lobe with internal folia texture
+    cereb_pts = (
+        sample_cubic_bezier((px(0.57), py(0.59)), (px(0.75), py(0.56)), (px(0.83), py(0.74)), (px(0.67), py(0.79)))
+        + sample_cubic_bezier((px(0.67), py(0.79)), (px(0.55), py(0.80)), (px(0.51), py(0.67)), (px(0.57), py(0.59)))[1:]
+    )
+    items.append((Polygon(points=cereb_pts, stroke_style=StrokeStyle(color=PURPLE, width=2.6), fill_style=FillStyle(color=PASTEL_PURPLE, opacity=0.62)), 1.0, meta))
+    for fv in (0.64, 0.68, 0.72, 0.75):
+        folia = sample_quad_bezier((px(0.55), py(fv)), (px(0.66), py(fv - 0.02)), (px(0.76), py(fv)))
+        items.append((Curve(points=folia, stroke_style=StrokeStyle(color=PURPLE, width=1.6)), 0.2, meta))
 
-    # Brainstem
-    stem_pts = [(px(0.44), py(0.64)), (px(0.48), py(0.92)), (px(0.56), py(0.92)), (px(0.54), py(0.63))]
-    items.append((Polygon(points=stem_pts, stroke_style=StrokeStyle(color=TEAL, width=2.4), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.6)), 0.8, meta))
+    # Brainstem (pons bulge + medulla descending)
+    stem_pts = (
+        sample_cubic_bezier((px(0.42), py(0.62)), (px(0.39), py(0.72)), (px(0.44), py(0.82)), (px(0.46), py(0.92)))
+        + [(px(0.55), py(0.92)), (px(0.54), py(0.60)), (px(0.42), py(0.62))]
+    )
+    items.append((Polygon(points=stem_pts, stroke_style=StrokeStyle(color=TEAL, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.6)), 0.85, meta))
 
-    # Internal cortical folds (sulci/gyri)
+    # Sylvian fissure + multiple curved cortical folds (sulci/gyri)
+    sylvian = sample_cubic_bezier((px(0.24), py(0.48)), (px(0.36), py(0.46)), (px(0.48), py(0.42)), (px(0.58), py(0.38)))
+    items.append((Curve(points=sylvian, stroke_style=StrokeStyle(color=NAVY, width=2.4)), 0.45, meta))
     folds = [
-        [(0.28, 0.36), (0.36, 0.26), (0.46, 0.34)],
-        [(0.46, 0.24), (0.56, 0.32), (0.64, 0.24)],
-        [(0.32, 0.48), (0.44, 0.42), (0.56, 0.50)],
-        [(0.58, 0.40), (0.68, 0.36), (0.76, 0.46)],
-        [(0.24, 0.52), (0.34, 0.56), (0.44, 0.52)],
+        [(0.22, 0.34), (0.31, 0.23), (0.41, 0.30)],
+        [(0.43, 0.21), (0.53, 0.29), (0.62, 0.20)],
+        [(0.64, 0.24), (0.74, 0.30), (0.80, 0.40)],
+        [(0.28, 0.40), (0.38, 0.34), (0.48, 0.36)],
+        [(0.52, 0.46), (0.63, 0.41), (0.73, 0.49)],
+        [(0.29, 0.55), (0.39, 0.51), (0.48, 0.55)],
     ]
     for f in folds:
         pts = sample_quad_bezier((px(f[0][0]), py(f[0][1])), (px(f[1][0]), py(f[1][1])), (px(f[2][0]), py(f[2][1])))
-        items.append((Curve(points=pts, stroke_style=StrokeStyle(color=RED, width=2.0)), 0.45, meta))
+        items.append((Curve(points=pts, stroke_style=StrokeStyle(color=RED, width=2.1)), 0.35, meta))
 
-    add_leader(items, (0.34, 0.22), (0.16, 0.10), "Cerebrum (Thinking)", NAVY, 18)
-    add_leader(items, (0.70, 0.34), (0.86, 0.22), "Cortical Folds", RED, 17)
-    add_leader(items, (0.70, 0.72), (0.86, 0.74), "Cerebellum (Balance)", PURPLE, 18)
-    add_leader(items, (0.48, 0.84), (0.20, 0.86), "Brainstem", TEAL, 18)
+    add_leader(items, (0.32, 0.18), (0.14, 0.08), "Cerebrum (Thinking)", NAVY, 19)
+    add_leader(items, (0.72, 0.30), (0.88, 0.16), "Cortical Folds", RED, 18)
+    add_leader(items, (0.72, 0.70), (0.88, 0.74), "Cerebellum (Balance)", PURPLE, 19)
+    add_leader(items, (0.45, 0.82), (0.18, 0.86), "Brainstem", TEAL, 19)
     return items
 
 
@@ -176,20 +187,41 @@ def _draw_human_lungs(el):
 
 
 def _draw_human_eye(el):
-    x, y, w, h, params, _, meta, px, py, add_leader, _ = _ctx_helpers(el)
+    x, y, w, h, params, _, meta, px, py, add_leader, add_text = _ctx_helpers(el)
     items = []
-    items.append((Circle(center=(px(0.50), py(0.50)), radius=min(w, h) * 0.32, stroke_style=StrokeStyle(color=NAVY, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.25)), 1.1, meta))
-    # Cornea bulge
-    cornea = sample_quad_bezier((px(0.24), py(0.36)), (px(0.14), py(0.50)), (px(0.24), py(0.64)))
-    items.append((Curve(points=cornea, stroke_style=StrokeStyle(color=BLUE, width=3.0)), 0.6, meta))
-    # Lens
-    items.append((Ellipse(center=(px(0.31), py(0.50)), width=w * 0.08, height=h * 0.26, stroke_style=StrokeStyle(color=TEAL, width=2.2), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.65)), 0.7, meta))
-    # Optic nerve
-    items.append((Rectangle(top_left=(px(0.78), py(0.45)), width=w * 0.14, height=h * 0.10, stroke_style=StrokeStyle(color=ORANGE, width=2.2), fill_style=FillStyle(color=PASTEL_ORANGE, opacity=0.6)), 0.6, meta))
-    add_leader(items, (0.19, 0.50), (0.12, 0.22), "Cornea", BLUE, 18)
-    add_leader(items, (0.31, 0.50), (0.34, 0.16), "Lens", TEAL, 18)
-    add_leader(items, (0.76, 0.50), (0.86, 0.24), "Retina", NAVY, 18)
-    add_leader(items, (0.86, 0.50), (0.86, 0.78), "Optic Nerve", ORANGE, 18)
+    # Cross-sectional eyeball outline (sclera) with corneal bulge & optic nerve exit
+    sclera_top = sample_cubic_bezier((px(0.24), py(0.32)), (px(0.38), py(0.14)), (px(0.72), py(0.16)), (px(0.78), py(0.43)))
+    sclera_bot = sample_cubic_bezier((px(0.78), py(0.57)), (px(0.72), py(0.84)), (px(0.38), py(0.86)), (px(0.24), py(0.68)))
+    items.append((Curve(points=sclera_top, stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.8, meta))
+    items.append((Curve(points=sclera_bot, stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.8, meta))
+    # Cornea bulge at front
+    cornea = sample_cubic_bezier((px(0.24), py(0.32)), (px(0.11), py(0.42)), (px(0.11), py(0.58)), (px(0.24), py(0.68)))
+    items.append((Curve(points=cornea, stroke_style=StrokeStyle(color=BLUE, width=3.2)), 0.7, meta))
+    # Iris flaps + Pupil opening
+    items.append((RoundedRectangle(top_left=(px(0.24), py(0.33)), width=w * 0.035, height=h * 0.12, border_radius=0.3, stroke_style=StrokeStyle(color=TEAL, width=2.2), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.85)), 0.35, meta))
+    items.append((RoundedRectangle(top_left=(px(0.24), py(0.55)), width=w * 0.035, height=h * 0.12, border_radius=0.3, stroke_style=StrokeStyle(color=TEAL, width=2.2), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.85)), 0.35, meta))
+    items.append((Ellipse(center=(px(0.255), py(0.50)), width=w * 0.025, height=h * 0.09, stroke_style=StrokeStyle(color=BLACK, width=2.0), fill_style=FillStyle(color=BLACK, opacity=0.9)), 0.3, meta))
+    # Biconvex Lens
+    items.append((Ellipse(center=(px(0.34), py(0.50)), width=w * 0.08, height=h * 0.28, stroke_style=StrokeStyle(color=BLUE, width=2.5), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.55)), 0.7, meta))
+    # Retina inner arc along back wall
+    retina = sample_arc_points(px(0.48), py(0.50), w * 0.27, h * 0.29, -58, 58, steps=28)
+    items.append((Curve(points=retina, stroke_style=StrokeStyle(color=ORANGE, width=3.4)), 0.65, meta))
+    # Optic Nerve bundle exiting posteriorly
+    items.append((Line(start=(px(0.78), py(0.43)), end=(px(0.94), py(0.40)), stroke_style=StrokeStyle(color=ORANGE, width=2.8)), 0.3, meta))
+    items.append((Line(start=(px(0.78), py(0.57)), end=(px(0.94), py(0.60)), stroke_style=StrokeStyle(color=ORANGE, width=2.8)), 0.3, meta))
+    items.append((Line(start=(px(0.77), py(0.50)), end=(px(0.93), py(0.50)), stroke_style=StrokeStyle(color=RED, width=1.8)), 0.2, meta))
+    # Incoming light rays refracting to retina
+    items.append((Arrow(start_point=(px(0.03), py(0.40)), end_point=(px(0.34), py(0.42)), stroke_style=StrokeStyle(color=ORANGE, width=2.0)), 0.35, meta))
+    items.append((Arrow(start_point=(px(0.34), py(0.42)), end_point=(px(0.74), py(0.50)), stroke_style=StrokeStyle(color=ORANGE, width=2.0)), 0.35, meta))
+    items.append((Arrow(start_point=(px(0.03), py(0.60)), end_point=(px(0.34), py(0.58)), stroke_style=StrokeStyle(color=ORANGE, width=2.0)), 0.35, meta))
+    items.append((Arrow(start_point=(px(0.34), py(0.58)), end_point=(px(0.74), py(0.50)), stroke_style=StrokeStyle(color=ORANGE, width=2.0)), 0.35, meta))
+    add_text(items, (0.09, 0.32), "Light Rays", ORANGE, 17)
+
+    add_leader(items, (0.15, 0.44), (0.14, 0.14), "Cornea", BLUE, 18)
+    add_leader(items, (0.26, 0.36), (0.28, 0.10), "Iris & Pupil", TEAL, 18)
+    add_leader(items, (0.34, 0.38), (0.49, 0.10), "Lens", BLUE, 18)
+    add_leader(items, (0.71, 0.32), (0.86, 0.18), "Retina", ORANGE, 18)
+    add_leader(items, (0.86, 0.52), (0.88, 0.78), "Optic Nerve", RED, 18)
     return items
 
 
@@ -229,26 +261,51 @@ def _draw_animal_cell(el):
 
 
 def _draw_neuron(el):
-    x, y, w, h, params, _, meta, px, py, add_leader, _ = _ctx_helpers(el)
+    x, y, w, h, params, _, meta, px, py, add_leader, add_text = _ctx_helpers(el)
     items = []
-    # Soma
-    items.append((Circle(center=(px(0.28), py(0.48)), radius=min(w, h) * 0.13, stroke_style=StrokeStyle(color=PURPLE, width=2.5), fill_style=FillStyle(color=PASTEL_PURPLE, opacity=0.6)), 0.9, meta))
-    items.append((Circle(center=(px(0.28), py(0.48)), radius=min(w, h) * 0.05, stroke_style=StrokeStyle(color=NAVY, width=2.0), fill_style=FillStyle(color=BLUE, opacity=0.6)), 0.4, meta))
-    # Dendrites
-    for dy in (-0.20, -0.10, 0.0, 0.12, 0.22):
-        items.append((Line(start=(px(0.20), py(0.48 + dy * 0.4)), end=(px(0.10), py(0.48 + dy)), stroke_style=StrokeStyle(color=PURPLE, width=2.0)), 0.25, meta))
-    # Axon + myelin sheaths
-    items.append((Line(start=(px(0.36), py(0.48)), end=(px(0.80), py(0.48)), stroke_style=StrokeStyle(color=NAVY, width=3.2)), 0.7, meta))
-    for mx in (0.42, 0.54, 0.66):
-        items.append((RoundedRectangle(top_left=(px(mx), py(0.43)), width=w * 0.09, height=h * 0.10, border_radius=0.35, stroke_style=StrokeStyle(color=ORANGE, width=2.0), fill_style=FillStyle(color=PASTEL_YELLOW, opacity=0.8)), 0.4, meta))
-    # Axon terminals
-    for ty in (0.36, 0.48, 0.60):
-        items.append((Line(start=(px(0.80), py(0.48)), end=(px(0.90), py(ty)), stroke_style=StrokeStyle(color=NAVY, width=2.2)), 0.25, meta))
-        items.append((Circle(center=(px(0.91), py(ty)), radius=6, stroke_style=StrokeStyle(color=RED, width=2.0), fill_style=FillStyle(color=PASTEL_RED, opacity=0.8)), 0.2, meta))
-    add_leader(items, (0.12, 0.34), (0.12, 0.16), "Dendrites", PURPLE, 18)
-    add_leader(items, (0.28, 0.48), (0.30, 0.76), "Cell Body (Soma)", NAVY, 18)
-    add_leader(items, (0.58, 0.43), (0.58, 0.20), "Myelin Sheath", ORANGE, 18)
-    add_leader(items, (0.90, 0.48), (0.86, 0.76), "Axon Terminals", RED, 18)
+    # Star-shaped soma (cell body) using curved lobes
+    soma_pts = (
+        sample_quad_bezier((px(0.22), py(0.40)), (px(0.28), py(0.36)), (px(0.33), py(0.44)))
+        + sample_quad_bezier((px(0.33), py(0.44)), (px(0.36), py(0.50)), (px(0.33), py(0.56)))[1:]
+        + sample_quad_bezier((px(0.33), py(0.56)), (px(0.27), py(0.64)), (px(0.21), py(0.58)))[1:]
+        + sample_quad_bezier((px(0.21), py(0.58)), (px(0.18), py(0.49)), (px(0.22), py(0.40)))[1:]
+    )
+    items.append((Polygon(points=soma_pts, stroke_style=StrokeStyle(color=PURPLE, width=2.8), fill_style=FillStyle(color=PASTEL_PURPLE, opacity=0.58)), 1.0, meta))
+    items.append((Circle(center=(px(0.27), py(0.50)), radius=min(w, h) * 0.055, stroke_style=StrokeStyle(color=NAVY, width=2.2), fill_style=FillStyle(color=BLUE, opacity=0.65)), 0.45, meta))
+    # Branching primary + secondary dendrites
+    dendrites = [
+        ((0.22, 0.42), (0.14, 0.30), (0.08, 0.24)),
+        ((0.14, 0.30), (0.15, 0.20), None),
+        ((0.20, 0.47), (0.11, 0.44), (0.05, 0.39)),
+        ((0.20, 0.53), (0.11, 0.57), (0.06, 0.64)),
+        ((0.22, 0.59), (0.15, 0.69), (0.10, 0.76)),
+        ((0.15, 0.69), (0.20, 0.76), None),
+    ]
+    for p0, p1, p2 in dendrites:
+        items.append((Curve(points=[ (px(p0[0]), py(p0[1])), (px(p1[0]), py(p1[1])) ], stroke_style=StrokeStyle(color=PURPLE, width=2.3)), 0.2, meta))
+        if p2:
+            items.append((Line(start=(px(p1[0]), py(p1[1])), end=(px(p2[0]), py(p2[1])), stroke_style=StrokeStyle(color=PURPLE, width=1.8)), 0.15, meta))
+
+    # Axon + 3 Myelin Sheath capsules with clear Nodes of Ranvier gaps
+    items.append((Line(start=(px(0.34), py(0.50)), end=(px(0.82), py(0.50)), stroke_style=StrokeStyle(color=NAVY, width=3.4)), 0.65, meta))
+    for mx in (0.39, 0.53, 0.67):
+        items.append((RoundedRectangle(top_left=(px(mx), py(0.44)), width=w * 0.11, height=h * 0.12, border_radius=0.38, stroke_style=StrokeStyle(color=ORANGE, width=2.2), fill_style=FillStyle(color=PASTEL_YELLOW, opacity=0.85)), 0.4, meta))
+
+    # Branching axon terminals + synaptic boutons
+    for ty in (0.34, 0.45, 0.55, 0.66):
+        branch = sample_quad_bezier((px(0.82), py(0.50)), (px(0.87), py((0.50 + ty) / 2.0)), (px(0.92), py(ty)))
+        items.append((Curve(points=branch, stroke_style=StrokeStyle(color=NAVY, width=2.3)), 0.25, meta))
+        items.append((Circle(center=(px(0.93), py(ty)), radius=6, stroke_style=StrokeStyle(color=RED, width=2.0), fill_style=FillStyle(color=PASTEL_RED, opacity=0.85)), 0.2, meta))
+
+    # Signal transmission direction arrow
+    items.append((Arrow(start_point=(px(0.42), py(0.32)), end_point=(px(0.80), py(0.32)), stroke_style=StrokeStyle(color=GREEN, width=2.8)), 0.55, meta))
+    add_text(items, (0.61, 0.25), "Signal Transmission", GREEN, 18)
+
+    add_leader(items, (0.11, 0.30), (0.12, 0.12), "Dendrites", PURPLE, 18)
+    add_leader(items, (0.27, 0.50), (0.26, 0.80), "Cell Body & Nucleus", NAVY, 18)
+    add_leader(items, (0.43, 0.44), (0.46, 0.14), "Myelin Sheath", ORANGE, 18)
+    add_leader(items, (0.515, 0.52), (0.52, 0.80), "Node of Ranvier", BLUE, 18)
+    add_leader(items, (0.91, 0.64), (0.84, 0.86), "Axon Terminals", RED, 18)
     return items
 
 
@@ -617,6 +674,154 @@ def _draw_wave_motion(el):
     return items
 
 
+# ---------------------------------------------------------------------------
+# 4. CHEMISTRY & STEREOCHEMISTRY ILLUSTRATIONS
+# ---------------------------------------------------------------------------
+
+def _add_tetrahedral_center(items, px, py, add_text, meta, cu=0.50, cv=0.48, scale=1.0, mirror=False, top_lbl="H", right_lbl="OH", front_lbl="CH3", back_lbl="COOH"):
+    s = scale
+    dir_x = -1.0 if mirror else 1.0
+    # Central chiral carbon C*
+    items.append((Circle(center=(px(cu), py(cv)), radius=22 * s, stroke_style=StrokeStyle(color=NAVY, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.75)), 0.55, meta))
+    add_text(items, (cu, cv), "C*", NAVY, int(22 * s))
+
+    # 1. Top in-plane bond
+    items.append((Line(start=(px(cu), py(cv - 0.05 * s)), end=(px(cu), py(cv - 0.25 * s)), stroke_style=StrokeStyle(color=NAVY, width=2.8)), 0.3, meta))
+    items.append((Circle(center=(px(cu), py(cv - 0.31 * s)), radius=20 * s, stroke_style=StrokeStyle(color=GRAY, width=2.2), fill_style=FillStyle(color=PASTEL_YELLOW, opacity=0.7)), 0.3, meta))
+    add_text(items, (cu, cv - 0.31 * s), top_lbl, NAVY, int(19 * s))
+
+    # 2. Side in-plane bond
+    rx = cu + 0.22 * s * dir_x
+    ry = cv + 0.05 * s
+    items.append((Line(start=(px(cu + 0.04 * s * dir_x), py(cv)), end=(px(rx - 0.04 * s * dir_x), py(ry)), stroke_style=StrokeStyle(color=NAVY, width=2.8)), 0.3, meta))
+    items.append((Circle(center=(px(rx + 0.03 * s * dir_x), py(ry)), radius=22 * s, stroke_style=StrokeStyle(color=RED, width=2.2), fill_style=FillStyle(color=PASTEL_RED, opacity=0.7)), 0.3, meta))
+    add_text(items, (rx + 0.03 * s * dir_x, ry), right_lbl, RED, int(18 * s))
+
+    # 3. Front solid wedge (toward viewer)
+    fx = cu - 0.17 * s * dir_x
+    fy = cv + 0.22 * s
+    wedge_pts = [
+        (px(cu - 0.03 * s * dir_x), py(cv + 0.03 * s)),
+        (px(fx - 0.025 * s * dir_x), py(fy + 0.02 * s)),
+        (px(fx + 0.025 * s * dir_x), py(fy - 0.02 * s)),
+    ]
+    items.append((Polygon(points=wedge_pts, stroke_style=StrokeStyle(color=NAVY, width=2.0), fill_style=FillStyle(color=NAVY, opacity=0.92)), 0.45, meta))
+    items.append((Circle(center=(px(fx - 0.03 * s * dir_x), py(fy + 0.05 * s)), radius=28 * s, stroke_style=StrokeStyle(color=GREEN, width=2.2), fill_style=FillStyle(color=PASTEL_GREEN, opacity=0.75)), 0.3, meta))
+    add_text(items, (fx - 0.03 * s * dir_x, fy + 0.05 * s), front_lbl, GREEN, int(17 * s))
+
+    # 4. Back dashed wedge (away from viewer)
+    bx = cu - 0.20 * s * dir_x
+    by = cv - 0.08 * s
+    for k in range(1, 6):
+        t = k / 5.5
+        mx = cu + (bx - cu) * t
+        my = cv + (by - cv) * t
+        half = 0.008 * k * s
+        items.append((Line(start=(px(mx), py(my - half)), end=(px(mx), py(my + half)), stroke_style=StrokeStyle(color=BLUE, width=2.4)), 0.1, meta))
+    items.append((Circle(center=(px(bx - 0.04 * s * dir_x), py(by - 0.02 * s)), radius=29 * s, stroke_style=StrokeStyle(color=BLUE, width=2.2), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.75)), 0.3, meta))
+    add_text(items, (bx - 0.04 * s * dir_x, by - 0.02 * s), back_lbl, BLUE, int(16 * s))
+
+
+def _draw_chirality(el):
+    x, y, w, h, params, _, meta, px, py, add_leader, add_text = _ctx_helpers(el)
+    items = []
+    _add_tetrahedral_center(items, px, py, add_text, meta, cu=0.52, cv=0.48, scale=1.0, mirror=False)
+    add_leader(items, (0.42, 0.62), (0.18, 0.84), "Solid Wedge (Toward)", NAVY, 19)
+    add_leader(items, (0.38, 0.42), (0.16, 0.16), "Dashed Bond (Away)", BLUE, 19)
+    add_text(items, (0.52, 0.92), "4 Different Groups = Chiral Center", PURPLE, 20)
+    return items
+
+
+def _draw_enantiomers(el):
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    # Vertical mirror plane in the middle
+    for i in range(12):
+        v0 = 0.12 + i * 0.065
+        items.append((Line(start=(px(0.50), py(v0)), end=(px(0.50), py(v0 + 0.035)), stroke_style=StrokeStyle(color=PURPLE, width=2.4)), 0.06, meta))
+    add_text(items, (0.50, 0.07), "Mirror Plane", PURPLE, 20)
+    _add_tetrahedral_center(items, px, py, add_text, meta, cu=0.26, cv=0.50, scale=0.78, mirror=False)
+    _add_tetrahedral_center(items, px, py, add_text, meta, cu=0.74, cv=0.50, scale=0.78, mirror=True)
+    add_text(items, (0.26, 0.86), "(R)-Enantiomer", BLUE, 20)
+    add_text(items, (0.74, 0.86), "(S)-Enantiomer", ORANGE, 20)
+    add_text(items, (0.50, 0.94), "Mirror Images — Non-Superimposable", RED, 19)
+    return items
+
+
+def _draw_stereoisomers(el):
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    # Top: cis-2-butene (same side CH3)
+    add_text(items, (0.50, 0.08), "cis-2-Butene (Same Side)", BLUE, 20)
+    items.append((Line(start=(px(0.38), py(0.28)), end=(px(0.62), py(0.28)), stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.3, meta))
+    items.append((Line(start=(px(0.38), py(0.31)), end=(px(0.62), py(0.31)), stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.3, meta))
+    add_text(items, (0.35, 0.295), "C", NAVY, 21)
+    add_text(items, (0.65, 0.295), "C", NAVY, 21)
+    for cx_u, ch3_v, h_v in [(0.35, 0.17, 0.41), (0.65, 0.17, 0.41)]:
+        items.append((Line(start=(px(cx_u), py(0.27)), end=(px(cx_u - 0.07 if cx_u < 0.5 else cx_u + 0.07), py(ch3_v)), stroke_style=StrokeStyle(color=GREEN, width=2.6)), 0.2, meta))
+        add_text(items, (cx_u - 0.11 if cx_u < 0.5 else cx_u + 0.11, ch3_v), "CH3", GREEN, 19)
+        items.append((Line(start=(px(cx_u), py(0.32)), end=(px(cx_u - 0.07 if cx_u < 0.5 else cx_u + 0.07), py(h_v)), stroke_style=StrokeStyle(color=GRAY, width=2.2)), 0.2, meta))
+        add_text(items, (cx_u - 0.10 if cx_u < 0.5 else cx_u + 0.10, h_v), "H", GRAY, 19)
+
+    # Bottom: trans-2-butene (opposite side CH3)
+    add_text(items, (0.50, 0.56), "trans-2-Butene (Opposite Sides)", ORANGE, 20)
+    items.append((Line(start=(px(0.38), py(0.74)), end=(px(0.62), py(0.74)), stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.3, meta))
+    items.append((Line(start=(px(0.38), py(0.77)), end=(px(0.62), py(0.77)), stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.3, meta))
+    add_text(items, (0.35, 0.755), "C", NAVY, 21)
+    add_text(items, (0.65, 0.755), "C", NAVY, 21)
+    items.append((Line(start=(px(0.35), py(0.73)), end=(px(0.28), py(0.63)), stroke_style=StrokeStyle(color=GREEN, width=2.6)), 0.2, meta))
+    add_text(items, (0.24, 0.63), "CH3", GREEN, 19)
+    items.append((Line(start=(px(0.35), py(0.78)), end=(px(0.28), py(0.88)), stroke_style=StrokeStyle(color=GRAY, width=2.2)), 0.2, meta))
+    add_text(items, (0.25, 0.88), "H", GRAY, 19)
+    items.append((Line(start=(px(0.65), py(0.73)), end=(px(0.72), py(0.63)), stroke_style=StrokeStyle(color=GRAY, width=2.2)), 0.2, meta))
+    add_text(items, (0.75, 0.63), "H", GRAY, 19)
+    items.append((Line(start=(px(0.65), py(0.78)), end=(px(0.72), py(0.88)), stroke_style=StrokeStyle(color=GREEN, width=2.6)), 0.2, meta))
+    add_text(items, (0.76, 0.88), "CH3", GREEN, 19)
+    return items
+
+
+def _draw_receptor_binding(el):
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    add_text(items, (0.50, 0.08), "Schematic: Selective Receptor Binding", PURPLE, 20)
+    # Left receptor pocket + matching enantiomer
+    rec1 = [(px(0.08), py(0.62)), (px(0.16), py(0.62)), (px(0.20), py(0.74)), (px(0.32), py(0.74)), (px(0.36), py(0.62)), (px(0.44), py(0.62)), (px(0.44), py(0.84)), (px(0.08), py(0.84))]
+    items.append((Polygon(points=rec1, stroke_style=StrokeStyle(color=NAVY, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.45)), 0.8, meta))
+    add_text(items, (0.26, 0.79), "Chiral Receptor", NAVY, 17)
+    # Matching ligand fitting cleanly
+    lig1 = [(px(0.18), py(0.56)), (px(0.21), py(0.68)), (px(0.31), py(0.68)), (px(0.34), py(0.56)), (px(0.26), py(0.42))]
+    items.append((Polygon(points=lig1, stroke_style=StrokeStyle(color=GREEN, width=2.6), fill_style=FillStyle(color=PASTEL_GREEN, opacity=0.7)), 0.7, meta))
+    add_text(items, (0.26, 0.54), "(R)-Fits", GREEN, 18)
+    add_text(items, (0.26, 0.91), "Binds & Activates", GREEN, 19)
+
+    # Right receptor pocket + mismatched enantiomer
+    rec2 = [(px(0.56), py(0.62)), (px(0.64), py(0.62)), (px(0.68), py(0.74)), (px(0.80), py(0.74)), (px(0.84), py(0.62)), (px(0.92), py(0.62)), (px(0.92), py(0.84)), (px(0.56), py(0.84))]
+    items.append((Polygon(points=rec2, stroke_style=StrokeStyle(color=NAVY, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.45)), 0.8, meta))
+    add_text(items, (0.74, 0.79), "Chiral Receptor", NAVY, 17)
+    lig2 = [(px(0.62), py(0.46)), (px(0.86), py(0.46)), (px(0.80), py(0.32)), (px(0.68), py(0.32))]
+    items.append((Polygon(points=lig2, stroke_style=StrokeStyle(color=RED, width=2.6), fill_style=FillStyle(color=PASTEL_RED, opacity=0.65)), 0.7, meta))
+    add_text(items, (0.74, 0.39), "(S)-Clash", RED, 18)
+    add_text(items, (0.74, 0.91), "Does Not Fit", RED, 19)
+    return items
+
+
+def _draw_chirality_summary(el):
+    x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
+    items = []
+    stages = [
+        (0.18, 0.44, "1. Chiral Center", "4 different groups", BLUE, PASTEL_BLUE),
+        (0.50, 0.44, "2. Enantiomers", "Non-superimposable", PURPLE, PASTEL_PURPLE),
+        (0.82, 0.44, "3. Bio-Selectivity", "Different receptor fit", GREEN, PASTEL_GREEN),
+    ]
+    for u, v, t1, t2, col, fill in stages:
+        items.append((RoundedRectangle(top_left=(px(u) - 108, py(v) - 48), width=216, height=96, border_radius=0.18, stroke_style=StrokeStyle(color=col, width=2.6), fill_style=FillStyle(color=fill, opacity=0.65)), 0.65, meta))
+        add_text(items, (u, v - 0.04), t1, col, 19)
+        add_text(items, (u, v + 0.05), t2, NAVY, 16)
+    items.append((Arrow(start_point=(px(0.30), py(0.44)), end_point=(px(0.38), py(0.44)), stroke_style=StrokeStyle(color=NAVY, width=2.6)), 0.3, meta))
+    items.append((Arrow(start_point=(px(0.62), py(0.44)), end_point=(px(0.70), py(0.44)), stroke_style=StrokeStyle(color=NAVY, width=2.6)), 0.3, meta))
+    return items
+
+
 def _draw_generic_composite(el, name: str):
     """Fallback composite illustration (never an empty labeled box)."""
     x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
@@ -679,6 +884,13 @@ _BUILDERS = {
     "projectile_motion": _draw_projectile_motion,
     "newtons_laws": _draw_projectile_motion,
     "wave_motion": _draw_wave_motion,
+    "chirality": _draw_chirality,
+    "chiral_center": _draw_chirality,
+    "enantiomers": _draw_enantiomers,
+    "stereoisomers": _draw_stereoisomers,
+    "receptor_binding": _draw_receptor_binding,
+    "biological_interaction": _draw_receptor_binding,
+    "chirality_summary": _draw_chirality_summary,
 }
 
 ILLUSTRATION_REGISTRY = {
@@ -707,6 +919,11 @@ ILLUSTRATION_REGISTRY = {
     "quadratic_graph": {"category": "math", "params": ["equation"]},
     "projectile_motion": {"category": "physics", "params": ["showLabels"]},
     "wave_motion": {"category": "physics", "params": ["showLabels"]},
+    "chirality": {"category": "chemistry", "params": ["showLabels"]},
+    "enantiomers": {"category": "chemistry", "params": ["showLabels"]},
+    "stereoisomers": {"category": "chemistry", "params": ["showLabels"]},
+    "receptor_binding": {"category": "chemistry", "params": ["showLabels"]},
+    "chirality_summary": {"category": "chemistry", "params": ["showLabels"]},
 }
 
 
