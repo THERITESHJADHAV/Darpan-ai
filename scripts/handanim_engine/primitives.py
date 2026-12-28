@@ -81,8 +81,14 @@ COLOR_MAP = {
     "PASTEL_YELLOW": PASTEL_YELLOW,
 }
 
-_MEASURE_SURFACE = cairo.ImageSurface(cairo.FORMAT_ARGB32, 8, 8)
-_MEASURE_CTX = cairo.Context(_MEASURE_SURFACE)
+from .typography import (
+    TYPO_COLORS,
+    SolidHandwrittenText,
+    TypographyManager,
+    format_chemical_notation,
+)
+
+_TYPO = TypographyManager(720.0)
 
 
 def resolve_color(value, default=BLACK):
@@ -107,31 +113,14 @@ def resolve_color(value, default=BLACK):
     return default
 
 
-def measure_text(text: str, font_size: int = 24) -> tuple[float, float]:
-    """Measure approximate rendered width/height using Cairo font metrics."""
-    _MEASURE_CTX.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-    _MEASURE_CTX.set_font_size(float(font_size))
-    ext = _MEASURE_CTX.text_extents(str(text or ""))
-    return (max(ext.x_advance, ext.width), max(float(font_size) * 1.25, ext.height * 1.25))
+def measure_text(text: str, font_size: int = 28) -> tuple[float, float]:
+    """Measure rendered width/height using centralized Cairo TypographyManager."""
+    return _TYPO.measure(format_chemical_notation(text), font_size, "Segoe UI", "bold")
 
 
-def wrap_text_to_width(text: str, max_width: float, font_size: int = 24) -> list[str]:
+def wrap_text_to_width(text: str, max_width: float, font_size: int = 28) -> list[str]:
     """Wrap text cleanly so each line fits within max_width using Cairo metrics."""
-    words = str(text or "").split()
-    if not words:
-        return []
-    lines = []
-    curr = words[0]
-    for w in words[1:]:
-        cand = f"{curr} {w}"
-        cw, _ = measure_text(cand, font_size)
-        if cw <= max_width:
-            curr = cand
-        else:
-            lines.append(curr)
-            curr = w
-    lines.append(curr)
-    return lines
+    return _TYPO.wrap(format_chemical_notation(text), max_width, font_size, "Segoe UI", "normal")
 
 
 def clamp_pos(x, y, max_x=1220.0, max_y=680.0):
@@ -447,31 +436,36 @@ def build_primitive_drawables(el: dict) -> list[tuple[object, float, dict]]:
         out.append((CurvedArrow(points=pts, stroke_style=make_stroke(el, ORANGE, 2.5)), 0.7, meta))
 
     elif el_type in ("text", "multiline_text"):
-        txt = str(el.get("text") or el.get("label") or "").strip()
+        txt = format_chemical_notation(str(el.get("text") or el.get("label") or "").strip())
         if txt:
             x, y = clamp_pos(el.get("x", 100), el.get("y", 140), max_x=1140, max_y=650)
-            fsize = max(26, int(el.get("font_size", 27)))
+            spec = _TYPO.get_spec("body", el.get("font_size"))
+            fsize = spec["size"]
             max_w = float(el.get("width", min(520.0, 1230.0 - x)))
-            lines = wrap_text_to_width(txt, max_w, fsize)[:5]
-            ss = make_stroke(el, BLACK, 1.65)
+            lines = _TYPO.wrap(txt, max_w, fsize, "kalam", "bold")[:5]
+            col = resolve_color(el.get("color"), TYPO_COLORS["KEYWORD"])
             for li, lstr in enumerate(lines):
-                out.append((Text(lstr, position=(x, y + li * (fsize * 1.35)), font_size=fsize, font_name="noto_sans_math", stroke_style=ss), 0.75, meta))
+                out.append((SolidHandwrittenText(lstr, position=(x, y + li * (fsize * 1.35)), font_size=fsize, color=col, weight="bold"), 0.75, meta))
 
     elif el_type == "bullets":
         items = el.get("items") or []
         x, y = clamp_pos(el.get("x", 700), el.get("y", 160), max_x=1080, max_y=580)
-        fsize = max(26, int(el.get("font_size", 26)))
+        spec = _TYPO.get_spec("bullets", el.get("font_size"))
+        fsize = spec["size"]
         max_w = float(el.get("width", min(520.0, 1230.0 - x)))
-        ss = make_stroke(el, BLACK, 1.6)
+        col = resolve_color(el.get("color"), TYPO_COLORS["MAIN_TEXT"])
         curr_y = y
         for item in items[:6]:
-            lines = wrap_text_to_width(f"• {str(item)}", max_w, fsize)[:3]
+            fmt_item = format_chemical_notation(str(item))
+            lines = _TYPO.wrap(f"- {fmt_item}", max_w, fsize, "kalam", "normal")[:3]
+            if curr_y > 590 or not lines:
+                break
             for li, lstr in enumerate(lines):
-                if curr_y > 605:
+                if curr_y > 600:
                     break
-                out.append((Text(lstr if li == 0 else f"  {lstr}", position=(x, curr_y), font_size=fsize, font_name="noto_sans_math", stroke_style=ss), 0.8, meta))
-                curr_y += fsize * 1.34
-            curr_y += 10.0
+                out.append((SolidHandwrittenText(lstr if li == 0 else f"  {lstr}", position=(x, curr_y), font_size=fsize, color=col, weight="normal"), 0.75, meta))
+                curr_y += fsize * spec["line_height"]
+            curr_y += 14.0
 
     elif el_type == "math":
         latex = str(el.get("latex") or el.get("text") or "").strip()
@@ -546,19 +540,24 @@ def build_primitive_drawables(el: dict) -> list[tuple[object, float, dict]]:
         out.append((CurlyBrace(target_or_p1=p1, p2=p2, direction=str(el.get("direction", "down")), label=el.get("label"), font_size=int(el.get("font_size", 22)), stroke_style=make_stroke(el, NAVY, 2.0)), 0.7, meta))
 
     elif el_type == "highlight":
-        x, y = clamp_pos(el.get("x", 160), el.get("y", 260), max_x=1140, max_y=660)
-        txt = str(el.get("text") or "").strip()
-        fsize = max(26, int(el.get("font_size", 26)))
+        x, y = clamp_pos(el.get("x", 50), el.get("y", 622), max_x=1140, max_y=660)
+        txt = format_chemical_notation(str(el.get("text") or "").strip())
+        spec = _TYPO.get_spec("takeaway", el.get("font_size"))
+        fsize = spec["size"]
         if txt:
-            tw, th = measure_text(txt, fsize)
-            w = tw + 30.0
-            h = th + 14.0
+            max_w = float(el.get("width", 1120.0))
+            lines = _TYPO.wrap(txt, max_w, fsize, "kalam", "bold")[:2]
+            widths = [_TYPO.measure(ln, fsize, "kalam", "bold")[0] for ln in lines] or [300.0]
+            box_w = min(1180.0, max(widths) + 40.0)
+            box_h = len(lines) * (fsize * 1.3) + 22.0
+            bg_meta = dict(meta, animation="fade")
+            out.append((RoundedRectangle(top_left=(x, y - fsize * 0.65), width=box_w, height=box_h, border_radius=0.22, stroke_style=StrokeStyle(color=TYPO_COLORS["TAKEAWAY_BORDER"], width=2.4), fill_style=FillStyle(color=TYPO_COLORS["TAKEAWAY_BG"], opacity=0.92)), 0.3, bg_meta))
+            for li, lstr in enumerate(lines):
+                out.append((SolidHandwrittenText(lstr, position=(x + 20.0, y + 4.0 + li * (fsize * 1.3)), font_size=fsize, color=TYPO_COLORS["MAIN_TEXT"], weight="bold"), 0.85, meta))
         else:
             w = float(el.get("width", 220))
             h = float(el.get("height", 44))
-        out.append((HighlightMarker(target=(x - 6, y - 4, x + w, y + h), color=resolve_color(el.get("color"), YELLOW), opacity=0.40), 0.45, meta))
-        if txt:
-            out.append((Text(txt, position=(x + 6, y + 3), font_size=fsize, font_name="noto_sans_math", stroke_style=StrokeStyle(color=NAVY, width=1.8)), 0.65, meta))
+            out.append((HighlightMarker(target=(x - 6, y - 4, x + w, y + h), color=resolve_color(el.get("color"), YELLOW), opacity=0.40), 0.45, meta))
 
     elif el_type == "underline":
         x, y = clamp_pos(el.get("x", 160), el.get("y", 300), max_x=1140, max_y=660)

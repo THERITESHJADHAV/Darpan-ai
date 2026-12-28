@@ -33,6 +33,7 @@ from handanim import (
     StrokeStyle,
     Text,
 )
+from .typography import TYPO_COLORS, SolidHandwrittenText, format_chemical_notation
 from .primitives import (
     measure_text,
     resolve_color,
@@ -63,28 +64,32 @@ def _ctx_helpers(el: dict):
     def py(v: float) -> float:
         return y + v * h
 
-    def add_leader(items: list, target_uv, text_uv, text_str: str, color=NAVY, font_size=20, weight=0.55):
+    def add_leader(items: list, target_uv, text_uv, text_str: str, color=TYPO_COLORS["MAIN_TEXT"], font_size=24, weight=0.55):
         if not show_labels or not text_str:
             return
+        fmt = format_chemical_notation(text_str)
+        fsize = max(24, int(font_size))
         tx, ty = px(text_uv[0]), py(text_uv[1])
         ax, ay = px(target_uv[0]), py(target_uv[1])
-        items.append((Line(start=(ax, ay), end=(tx, ty), stroke_style=StrokeStyle(color=GRAY, width=1.6)), weight * 0.45, meta))
-        lw, _ = measure_text(text_str, font_size)
+        items.append((Line(start=(ax, ay), end=(tx, ty), stroke_style=StrokeStyle(color=GRAY, width=1.8)), weight * 0.45, meta))
+        lw, lh = measure_text(fmt, fsize)
         if text_uv[0] < target_uv[0]:
-            lx = max(32.0, tx - lw - 4)
+            lx = max(36.0, tx - lw - 12)
         elif text_uv[0] > target_uv[0]:
-            lx = min(1240.0 - lw, tx + 4)
+            lx = min(1240.0 - lw, tx + 8)
         else:
-            lx = max(32.0, tx - lw / 2.0)
-        items.append((Text(text_str, position=(lx, ty - font_size * 0.55), font_size=font_size, font_name="noto_sans_math", stroke_style=StrokeStyle(color=color, width=1.55)), weight * 0.65, meta))
+            lx = max(36.0, tx - lw / 2.0)
+        items.append((SolidHandwrittenText(fmt, position=(lx, ty + lh * 0.25), font_size=fsize, color=color, weight="bold"), weight * 0.65, meta))
 
-    def add_text(items: list, uv, text_str: str, color=NAVY, font_size=20, center=True, weight=0.5):
+    def add_text(items: list, uv, text_str: str, color=TYPO_COLORS["MAIN_TEXT"], font_size=25, center=True, weight=0.5):
         if not show_labels or not text_str:
             return
+        fmt = format_chemical_notation(text_str)
+        fsize = max(24, int(font_size))
         tx, ty = px(uv[0]), py(uv[1])
-        lw, _ = measure_text(text_str, font_size)
+        lw, lh = measure_text(fmt, fsize)
         lx = tx - lw / 2.0 if center else tx
-        items.append((Text(text_str, position=(max(32.0, min(1240.0 - lw, lx)), ty - font_size * 0.5), font_size=font_size, font_name="noto_sans_math", stroke_style=StrokeStyle(color=color, width=1.55)), weight, meta))
+        items.append((SolidHandwrittenText(fmt, position=(max(36.0, min(1240.0 - lw, lx)), ty + lh * 0.25), font_size=fsize, color=color, weight="bold"), weight, meta))
 
     return x, y, w, h, params, show_labels, meta, px, py, add_leader, add_text
 
@@ -682,44 +687,40 @@ def _add_tetrahedral_center(items, px, py, add_text, meta, cu=0.50, cv=0.48, sca
     s = scale
     dir_x = -1.0 if mirror else 1.0
     # Central chiral carbon C*
-    items.append((Circle(center=(px(cu), py(cv)), radius=22 * s, stroke_style=StrokeStyle(color=NAVY, width=2.6), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.75)), 0.55, meta))
-    add_text(items, (cu, cv), "C*", NAVY, int(22 * s))
+    items.append((Circle(center=(px(cu), py(cv)), radius=24 * s, stroke_style=StrokeStyle(color=NAVY, width=2.8), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.75)), 0.55, meta))
+    add_text(items, (cu, cv), "C*", TYPO_COLORS["HEADING"], int(25 * s))
 
-    # 1. Top in-plane bond
-    items.append((Line(start=(px(cu), py(cv - 0.05 * s)), end=(px(cu), py(cv - 0.25 * s)), stroke_style=StrokeStyle(color=NAVY, width=2.8)), 0.3, meta))
-    items.append((Circle(center=(px(cu), py(cv - 0.31 * s)), radius=20 * s, stroke_style=StrokeStyle(color=GRAY, width=2.2), fill_style=FillStyle(color=PASTEL_YELLOW, opacity=0.7)), 0.3, meta))
-    add_text(items, (cu, cv - 0.31 * s), top_lbl, NAVY, int(19 * s))
+    # 1. Top in-plane bond (clean label, no unnecessary circle)
+    items.append((Line(start=(px(cu), py(cv - 0.05 * s)), end=(px(cu), py(cv - 0.25 * s)), stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.3, meta))
+    add_text(items, (cu, cv - 0.31 * s), top_lbl, TYPO_COLORS["MAIN_TEXT"], int(26 * s))
 
     # 2. Side in-plane bond
-    rx = cu + 0.22 * s * dir_x
+    rx = cu + 0.21 * s * dir_x
     ry = cv + 0.05 * s
-    items.append((Line(start=(px(cu + 0.04 * s * dir_x), py(cv)), end=(px(rx - 0.04 * s * dir_x), py(ry)), stroke_style=StrokeStyle(color=NAVY, width=2.8)), 0.3, meta))
-    items.append((Circle(center=(px(rx + 0.03 * s * dir_x), py(ry)), radius=22 * s, stroke_style=StrokeStyle(color=RED, width=2.2), fill_style=FillStyle(color=PASTEL_RED, opacity=0.7)), 0.3, meta))
-    add_text(items, (rx + 0.03 * s * dir_x, ry), right_lbl, RED, int(18 * s))
+    items.append((Line(start=(px(cu + 0.045 * s * dir_x), py(cv)), end=(px(rx - 0.03 * s * dir_x), py(ry)), stroke_style=StrokeStyle(color=NAVY, width=3.0)), 0.3, meta))
+    add_text(items, (rx + 0.035 * s * dir_x, ry), right_lbl, TYPO_COLORS["WARNING"], int(26 * s))
 
     # 3. Front solid wedge (toward viewer)
-    fx = cu - 0.17 * s * dir_x
+    fx = cu - 0.16 * s * dir_x
     fy = cv + 0.22 * s
     wedge_pts = [
         (px(cu - 0.03 * s * dir_x), py(cv + 0.03 * s)),
-        (px(fx - 0.025 * s * dir_x), py(fy + 0.02 * s)),
-        (px(fx + 0.025 * s * dir_x), py(fy - 0.02 * s)),
+        (px(fx - 0.024 * s * dir_x), py(fy + 0.02 * s)),
+        (px(fx + 0.024 * s * dir_x), py(fy - 0.02 * s)),
     ]
-    items.append((Polygon(points=wedge_pts, stroke_style=StrokeStyle(color=NAVY, width=2.0), fill_style=FillStyle(color=NAVY, opacity=0.92)), 0.45, meta))
-    items.append((Circle(center=(px(fx - 0.03 * s * dir_x), py(fy + 0.05 * s)), radius=28 * s, stroke_style=StrokeStyle(color=GREEN, width=2.2), fill_style=FillStyle(color=PASTEL_GREEN, opacity=0.75)), 0.3, meta))
-    add_text(items, (fx - 0.03 * s * dir_x, fy + 0.05 * s), front_lbl, GREEN, int(17 * s))
+    items.append((Polygon(points=wedge_pts, stroke_style=StrokeStyle(color=NAVY, width=2.2), fill_style=FillStyle(color=NAVY, opacity=0.92)), 0.45, meta))
+    add_text(items, (fx - 0.04 * s * dir_x, fy + 0.06 * s), front_lbl, TYPO_COLORS["CORRECT"], int(26 * s))
 
     # 4. Back dashed wedge (away from viewer)
-    bx = cu - 0.20 * s * dir_x
-    by = cv - 0.08 * s
+    bx = cu - 0.18 * s * dir_x
+    by = cv - 0.09 * s
     for k in range(1, 6):
         t = k / 5.5
         mx = cu + (bx - cu) * t
         my = cv + (by - cv) * t
         half = 0.008 * k * s
-        items.append((Line(start=(px(mx), py(my - half)), end=(px(mx), py(my + half)), stroke_style=StrokeStyle(color=BLUE, width=2.4)), 0.1, meta))
-    items.append((Circle(center=(px(bx - 0.04 * s * dir_x), py(by - 0.02 * s)), radius=29 * s, stroke_style=StrokeStyle(color=BLUE, width=2.2), fill_style=FillStyle(color=PASTEL_BLUE, opacity=0.75)), 0.3, meta))
-    add_text(items, (bx - 0.04 * s * dir_x, by - 0.02 * s), back_lbl, BLUE, int(16 * s))
+        items.append((Line(start=(px(mx), py(my - half)), end=(px(mx), py(my + half)), stroke_style=StrokeStyle(color=BLUE, width=2.6)), 0.1, meta))
+    add_text(items, (bx - 0.095 * s * dir_x, by - 0.02 * s), back_lbl, TYPO_COLORS["KEYWORD"], int(25 * s))
 
 
 def _draw_chirality(el):
@@ -809,16 +810,16 @@ def _draw_chirality_summary(el):
     x, y, w, h, params, _, meta, px, py, _, add_text = _ctx_helpers(el)
     items = []
     stages = [
-        (0.18, 0.44, "1. Chiral Center", "4 different groups", BLUE, PASTEL_BLUE),
+        (0.16, 0.44, "1. Chiral Center", "4 different groups", BLUE, PASTEL_BLUE),
         (0.50, 0.44, "2. Enantiomers", "Non-superimposable", PURPLE, PASTEL_PURPLE),
-        (0.82, 0.44, "3. Bio-Selectivity", "Different receptor fit", GREEN, PASTEL_GREEN),
+        (0.84, 0.44, "3. Bio-Selectivity", "Different receptor fit", GREEN, PASTEL_GREEN),
     ]
     for u, v, t1, t2, col, fill in stages:
-        items.append((RoundedRectangle(top_left=(px(u) - 108, py(v) - 48), width=216, height=96, border_radius=0.18, stroke_style=StrokeStyle(color=col, width=2.6), fill_style=FillStyle(color=fill, opacity=0.65)), 0.65, meta))
-        add_text(items, (u, v - 0.04), t1, col, 19)
-        add_text(items, (u, v + 0.05), t2, NAVY, 16)
-    items.append((Arrow(start_point=(px(0.30), py(0.44)), end_point=(px(0.38), py(0.44)), stroke_style=StrokeStyle(color=NAVY, width=2.6)), 0.3, meta))
-    items.append((Arrow(start_point=(px(0.62), py(0.44)), end_point=(px(0.70), py(0.44)), stroke_style=StrokeStyle(color=NAVY, width=2.6)), 0.3, meta))
+        items.append((RoundedRectangle(top_left=(px(u) - 136, py(v) - 54), width=272, height=108, border_radius=0.18, stroke_style=StrokeStyle(color=col, width=2.6), fill_style=FillStyle(color=fill, opacity=0.65)), 0.65, meta))
+        add_text(items, (u, v - 0.05), t1, col, 24)
+        add_text(items, (u, v + 0.06), t2, TYPO_COLORS["MAIN_TEXT"], 22)
+    items.append((Arrow(start_point=(px(0.30), py(0.44)), end_point=(px(0.36), py(0.44)), stroke_style=StrokeStyle(color=NAVY, width=2.6)), 0.3, meta))
+    items.append((Arrow(start_point=(px(0.64), py(0.44)), end_point=(px(0.70), py(0.44)), stroke_style=StrokeStyle(color=NAVY, width=2.6)), 0.3, meta))
     return items
 
 

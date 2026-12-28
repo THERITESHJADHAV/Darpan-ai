@@ -14,7 +14,7 @@ from handanim import (
     SketchAnimation,
     StrokeStyle,
     Table,
-    Text,
+    TimeDrivenDrawable,
 )
 
 # Ensure scripts/ is on sys.path so handanim_engine imports cleanly regardless of CWD
@@ -23,6 +23,9 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from handanim_engine import (
+    TYPO_COLORS,
+    SequentialAnimationScheduler,
+    SolidHandwrittenText,
     apply_layout_and_repair,
     build_illustration_drawables,
     build_primitive_drawables,
@@ -45,21 +48,23 @@ def build_drawables(spec: dict, duration: float) -> list[tuple[object, float, di
     if title:
         title_meta = {"startTime": 0.0, "duration": None, "animation": "draw", "layer": 0}
         drawables.append((
-            Text(
+            SolidHandwrittenText(
                 title,
-                position=(60, 32),
+                position=(50, 28),
                 font_size=44,
-                stroke_style=StrokeStyle(color=NAVY, width=2.5),
+                color=TYPO_COLORS["HEADING"],
+                weight="bold",
+                line_height=1.2,
             ),
-            0.65,
+            0.75,
             title_meta,
         ))
-        line_end_x = min(1220, 60 + max(240, len(title) * 22))
+        line_end_x = min(1220, 50 + max(240, len(title) * 21))
         drawables.append((
             handanim.Line(
-                start=(60, 88),
+                start=(50, 88),
                 end=(line_end_x, 88),
-                stroke_style=StrokeStyle(color=BLUE, width=2.5),
+                stroke_style=StrokeStyle(color=BLUE, width=2.6),
             ),
             0.2,
             title_meta,
@@ -84,46 +89,8 @@ def build_drawables(spec: dict, duration: float) -> list[tuple[object, float, di
     return drawables
 
 
-def _add_animated_drawable(scene: Scene, drawable, start_t: float, anim_dur: float, anim_type: str) -> None:
-    if isinstance(drawable, Table):
-        scene.add(
-            drawable.animate_by_row(
-                SketchAnimation,
-                start_time=round(start_t, 3),
-                total_duration=round(anim_dur, 3),
-                glowing_dot={"color": BLUE, "radius": 5},
-            ),
-            drawable=drawable,
-        )
-    elif anim_type == "fade":
-        scene.add(
-            FadeInAnimation(start_time=round(start_t, 3), duration=round(anim_dur, 3)),
-            drawable=drawable,
-        )
-    elif anim_type == "pop":
-        scene.add(
-            PopAnimation(start_time=round(start_t, 3), duration=round(anim_dur, 3)),
-            drawable=drawable,
-        )
-    else:
-        scene.add(
-            SketchAnimation(
-                start_time=round(start_t, 3),
-                duration=round(anim_dur, 3),
-                glowing_dot={"color": BLUE, "radius": 5},
-            ),
-            drawable=drawable,
-        )
-
-
-def render_scene(spec_path: str, output_mp4: str) -> None:
-    with open(spec_path, "r", encoding="utf-8-sig") as f:
-        spec = json.load(f)
-
+def build_scene_and_schedule(spec: dict):
     duration = max(3.5, float(spec.get("duration", 6.0)))
-    audio_path = spec.get("audioPath")
-    has_audio = bool(audio_path and Path(audio_path).exists())
-
     scene = Scene(
         width=1280,
         height=720,
@@ -132,24 +99,21 @@ def render_scene(spec_path: str, output_mp4: str) -> None:
     )
 
     weighted_drawables = build_drawables(spec, duration)
-    # Leave a study hold at the end so the completed diagram stays readable
     hold_sec = 1.1 if duration >= 5.0 else 0.55
     draw_window = max(2.2, duration - hold_sec)
-    total_weight = sum(w for _, w, _ in weighted_drawables) or 1.0
 
-    cursor_t = 0.0
-    for drawable, weight, meta in weighted_drawables:
-        slot = draw_window * (weight / total_weight)
-        # Honor explicit startTime when provided, otherwise pace sequentially
-        if meta.get("startTime") is not None:
-            start_t = max(cursor_t * 0.4, min(float(meta["startTime"]), draw_window - 0.4))
-            anim_dur = float(meta["duration"]) if meta.get("duration") else max(0.28, min(slot * 0.92, draw_window - start_t))
-        else:
-            start_t = cursor_t
-            anim_dur = max(0.25, slot * 0.92)
-        anim_dur = max(0.22, min(anim_dur, max(0.25, draw_window - start_t)))
-        _add_animated_drawable(scene, drawable, start_t, anim_dur, meta.get("animation", "draw"))
-        cursor_t = min(draw_window, max(cursor_t + slot, start_t + anim_dur * 0.5))
+    scheduler = SequentialAnimationScheduler(draw_window=draw_window, pointer_color=BLUE, pointer_radius=5)
+    ops = scheduler.schedule_all(scene, weighted_drawables)
+    return scene, ops, duration, draw_window
+
+
+def render_scene(spec_path: str, output_mp4: str) -> None:
+    with open(spec_path, "r", encoding="utf-8-sig") as f:
+        spec = json.load(f)
+
+    audio_path = spec.get("audioPath")
+    has_audio = bool(audio_path and Path(audio_path).exists())
+    scene, _, duration, draw_window = build_scene_and_schedule(spec)
 
     anim_hint = (spec.get("animation") or "zoomIn").strip()
     if duration >= 4.0:

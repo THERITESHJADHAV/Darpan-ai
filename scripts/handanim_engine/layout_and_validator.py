@@ -1,5 +1,7 @@
 from .illustrations import ILLUSTRATION_REGISTRY
-from .primitives import wrap_text_to_width
+from .typography import TypographyManager, format_chemical_notation
+
+_TYPO = TypographyManager(720.0)
 
 SUPPORTED_LAYOUTS = (
     "diagram_with_notes",
@@ -13,25 +15,27 @@ SUPPORTED_LAYOUTS = (
 
 CANVAS_W = 1280.0
 CANVAS_H = 720.0
-SAFE_MARGIN = 40.0
-HEADER_BOTTOM_Y = 120.0
+SAFE_MARGIN = 50.0
+HEADER_BOTTOM_Y = 122.0
 
 
 def _estimate_text_block_height(el: dict) -> float:
     el_type = str(el.get("type", "")).lower().strip()
     max_w = float(el.get("width", 520.0))
     if el_type == "bullets":
-        fsize = max(26, int(el.get("font_size", 26)))
+        spec = _TYPO.get_spec("bullets", el.get("font_size"))
+        fsize = spec["size"]
         total_h = 0.0
         for item in (el.get("items") or [])[:6]:
-            lines = wrap_text_to_width(f"• {str(item)}", max_w, fsize)[:3]
-            total_h += len(lines) * (fsize * 1.34) + 10.0
-        return max(52.0, total_h)
+            lines = _TYPO.wrap(f"- {format_chemical_notation(str(item))}", max_w, fsize, "kalam", "normal")[:3]
+            total_h += len(lines) * (fsize * spec["line_height"]) + 14.0
+        return max(56.0, total_h)
     if el_type in ("text", "multiline_text"):
-        fsize = max(26, int(el.get("font_size", 27)))
-        txt = str(el.get("text") or el.get("label") or "").strip()
-        lines = wrap_text_to_width(txt, max_w, fsize)[:5]
-        return max(40.0, len(lines) * (fsize * 1.35) + 14.0)
+        spec = _TYPO.get_spec("body", el.get("font_size"))
+        fsize = spec["size"]
+        txt = format_chemical_notation(str(el.get("text") or el.get("label") or "").strip())
+        lines = _TYPO.wrap(txt, max_w, fsize, "kalam", "bold")[:5]
+        return max(44.0, len(lines) * (fsize * 1.35) + 18.0)
     if el_type == "callout":
         return 86.0
     if el_type == "highlight":
@@ -86,8 +90,8 @@ def apply_layout_and_repair(spec: dict) -> dict:
             n["y"] = min(565.0, note_y)
             note_y += _estimate_text_block_height(n) + 16.0
         for tk in takeaways:
-            tk["x"] = 60.0
-            tk["y"] = 628.0
+            tk["x"] = 50.0
+            tk["y"] = 622.0
 
     elif layout in ("architecture", "concept_explanation") and len(illustrations) == 1:
         ill = illustrations[0]
@@ -102,8 +106,8 @@ def apply_layout_and_repair(spec: dict) -> dict:
             n["width"] = 540.0
             note_x += 580.0
         for tk in takeaways:
-            tk["x"] = 60.0
-            tk["y"] = 628.0
+            tk["x"] = 50.0
+            tk["y"] = 622.0
 
     elif layout == "comparison" and len(illustrations) >= 2:
         illustrations[0]["x"] = 50.0
