@@ -206,41 +206,830 @@ Return ONLY valid JSON:
 }
 
 function buildHandanimWhiteboardPrompt(contextText) {
-  return `You are an Expert Educational Whiteboard Animation Director using a Python Cairo (handanim) vector whiteboard renderer (1280x720 canvas).
-Turn the educational content below into a multi-scene whiteboard explainer storyboard.
+  return `You are an expert educational whiteboard animator,
+scientific illustrator, visual storyteller, and teacher.
 
-CONTENT:
+Your task is to convert the supplied educational content into
+a highly detailed, visually rich whiteboard explainer storyboard
+using ONLY the existing Python Cairo (handanim) renderer.
+
+The final video must look like a teacher drawing and explaining
+a topic on a whiteboard, not a presentation containing boxes,
+headings, and bullet points.
+
+==================================================
+SOURCE CONTENT
+==================================================
+
 """
 ${contextText}
 """
 
-RULES:
-1. Create 3 to 5 clear, engaging scenes covering introduction -> mechanism -> example/data -> takeaway.
-2. Each scene MUST have:
-   - "id": "scene-1", "scene-2", ...
-   - "narration": Clear, natural spoken voiceover (2-3 sentences per scene).
-   - "imagePrompt": Concise 1-line visual summary.
-   - "animation": "zoomIn" | "panLeft" | "panRight"
-   - "visualSpec": { "title": "Short Board Title", "elements": [ ... ] }
-3. Use ONLY these supported element types in "visualSpec.elements" (coordinate space x: 80..1140, y: 150..640):
-   - "flowchart": { "type": "flowchart", "nodes": [{ "id": "n1", "label": "Step 1", "x": 220, "y": 320, "width": 210, "height": 80, "fill": "PASTEL_BLUE" }], "edges": [{ "from": "n1", "to": "n2" }] }
-   - "table": { "type": "table", "headers": ["Col1", "Col2"], "rows": [["A", "B"]], "x": 140, "y": 210 }
-   - "barchart": { "type": "barchart", "title": "Chart Title", "labels": ["A", "B", "C"], "values": [25, 50, 80], "x": 320, "y": 210, "width": 520, "height": 290 }
-   - "math": { "type": "math", "latex": "$E = mc^2$", "x": 360, "y": 280, "font_size": 52, "color": "BLUE" }
-   - "box": { "type": "box", "label": "Concept", "x": 160, "y": 230, "width": 260, "height": 95, "color": "NAVY", "fill": "PASTEL_BLUE" }
-   - "circle": { "type": "circle", "label": "Core", "x": 640, "y": 360, "radius": 80, "color": "GREEN", "fill": "PASTEL_GREEN" }
-   - "arrow": { "type": "arrow", "start": [320, 320], "end": [520, 320], "color": "RED" }
-   - "line": { "type": "line", "start": [120, 480], "end": [1100, 480], "color": "GRAY" }
-   - "bullets": { "type": "bullets", "items": ["Point 1", "Point 2", "Point 3"], "x": 120, "y": 200, "font_size": 28, "color": "BLACK" }
-   - "text": { "type": "text", "text": "Short callout", "x": 120, "y": 240, "font_size": 30, "color": "NAVY" }
-   Allowed colors: BLACK, NAVY, BLUE, RED, GREEN, ORANGE, PURPLE, TEAL, GRAY, PASTEL_BLUE, PASTEL_GREEN, PASTEL_ORANGE, PASTEL_PURPLE, PASTEL_RED, PASTEL_YELLOW.
-4. Pick the visual type that best fits each scene (flowchart for processes, table for comparisons, barchart for numbers, math for formulas, box/circle/arrow for diagrams, bullets for takeaways).
+==================================================
+1. PRIMARY OBJECTIVE
+==================================================
 
-Return ONLY valid JSON:
+Every scene must combine:
+
+1. A recognizable, detailed illustration.
+2. Important internal structures or components.
+3. Labels identifying those structures.
+4. Written explanations beside the illustration.
+5. Arrows showing relationships and movement.
+6. A clear educational takeaway.
+
+The viewer should understand the main concept by looking
+at the whiteboard, even with the narration muted.
+
+Do not simplify the entire topic into a few boxes.
+
+==================================================
+2. SCENE PLANNING
+==================================================
+
+Create 4 to 6 scenes depending on content complexity.
+
+Suggested sequence:
+
+Scene 1: Introduction and basic concept.
+Scene 2: Structure and important components.
+Scene 3: Working mechanism or underlying process.
+Scene 4: Detailed example or application.
+Scene 5: Comparison or deeper explanation.
+Scene 6: Final summary and key takeaway.
+
+Combine stages for simple topics.
+
+Each scene must introduce meaningful new information.
+
+Do not repeat the same diagram with a different title.
+
+==================================================
+3. ILLUSTRATION-FIRST RULE
+==================================================
+
+Before generating a scene, mentally design its actual
+whiteboard illustration.
+
+Identify:
+
+- What object should be drawn?
+- What does its outer shape look like?
+- What internal structures are important?
+- What makes the object visually recognizable?
+- How do its components interact?
+- What should the learner understand from the drawing?
+
+Construct the illustration using multiple supported Cairo
+primitives arranged at precise coordinates.
+
+IMPORTANT:
+A rectangle containing the name of an object is NOT
+an illustration of that object.
+
+Examples of unacceptable drawings:
+
+- Rectangle labeled Brain
+- Rectangle labeled Computer
+- Circle labeled Earth
+- Rectangle labeled Human
+- Rectangle labeled Cell
+- Three boxes labeled Input, Process, Output
+
+Instead, construct recognizable composite illustrations.
+
+==================================================
+4. HOW TO DRAW ACTUAL OBJECTS
+==================================================
+
+Use combinations of lines, circles, boxes, arrows, and text.
+
+Approximate curved and irregular outlines using multiple
+connected line segments.
+
+Use 12–30 meaningful primitives for a moderately complex
+illustration when necessary.
+
+Do not add meaningless shapes just to increase the count.
+
+A. HUMAN BRAIN
+
+Draw:
+- Recognizable brain silhouette using connected segments.
+- Rounded upper cerebral outline.
+- Multiple curved-looking internal folds using short lines.
+- Cerebellum at the lower rear.
+- Brain stem extending downward.
+- Labels pointing to relevant regions.
+- Highlight the region relevant to the explanation.
+
+Do not use a single rectangle labeled Brain.
+
+B. HUMAN EYE
+
+Draw:
+- Outer eye outline.
+- Iris.
+- Pupil.
+- Lens.
+- Retina.
+- Optic nerve.
+- Directional light rays.
+- Labels for important structures.
+
+C. BIOLOGICAL CELL
+
+Draw:
+- Cell membrane.
+- Nucleus.
+- Nucleolus.
+- Mitochondria.
+- Cytoplasm.
+- Other relevant organelles.
+- Leader lines and labels.
+
+D. COMPUTER
+
+Draw:
+- Monitor frame.
+- Screen.
+- Stand.
+- Keyboard.
+- CPU or processor.
+- Relevant internal components.
+- Data movement arrows.
+
+E. PLANT AND LEAF
+
+Draw:
+- Stem.
+- Branches.
+- Leaf outlines.
+- Central veins.
+- Secondary veins.
+- Roots.
+- Sunlight direction.
+- Water and gas movement.
+
+F. ATOM AND MOLECULE
+
+Draw:
+- Nucleus.
+- Protons and neutrons.
+- Electron positions.
+- Electron shells when appropriate.
+- Chemical bonds.
+- Element symbols.
+- Relevant annotations.
+
+G. ABSTRACT CONCEPTS
+
+When the topic is abstract, use concrete visual analogies.
+
+For example, consciousness:
+
+Draw a recognizable human brain.
+Draw an eye receiving a colored object.
+Show the visual pathway from eye to brain.
+Highlight relevant brain activity.
+Represent subjective experience using a distinct,
+clearly labeled visual representation.
+
+Distinguish scientific observations from philosophical
+interpretations.
+
+Do not represent the entire explanation using only
+boxes labeled Physical Brain and Qualia.
+
+For all subjects, choose illustrations that directly
+support the educational explanation.
+
+==================================================
+5. WHITEBOARD TEXT REQUIREMENTS
+==================================================
+
+The previous style contains too little written information.
+
+Increase the amount of meaningful text directly visible
+on the whiteboard.
+
+Target approximately 60–100 meaningful words per scene
+when the topic and available space support it.
+
+This includes:
+- Diagram labels.
+- Definitions.
+- Important keywords.
+- Short explanations.
+- Process descriptions.
+- Examples.
+- Results.
+- Takeaways.
+
+Do not force unnecessary words into simple scenes.
+
+Every scene should contain, where relevant:
+
+A. MAIN TITLE
+A specific educational heading.
+
+B. CORE DEFINITION
+One clear sentence explaining the concept.
+
+C. DIAGRAM LABELS
+Label every important component.
+
+D. EXPLANATION NOTES
+Provide 3–5 meaningful explanatory statements.
+
+E. IMPORTANT KEYWORDS
+Explain technical terms in simple language.
+
+F. EXAMPLE
+Include a concrete example where appropriate.
+
+G. TAKEAWAY
+One concise concluding statement.
+
+Use multiple separate text elements for these sections.
+
+Do not put all written content into one small bullet list.
+
+==================================================
+6. TEXT WRITING STYLE
+==================================================
+
+Write like a teacher making useful classroom notes.
+
+BAD:
+- Brain
+- Experience
+- Process
+- Result
+
+GOOD:
+- Physical brain: network of neurons
+- Neural activity processes sensory information
+- Qualia: subjective qualities of experience
+- The hard problem asks why experience occurs
+
+BAD:
+"Important concept"
+
+GOOD:
+"Subjective experience differs from observable behavior."
+
+Use specific subject-related terminology.
+
+Use short, informative sentences.
+
+Prefer 6–12 words per annotation line.
+
+Split longer explanations into multiple text elements.
+
+Do not repeat the narration word for word.
+
+The narration should expand on the written notes.
+
+==================================================
+7. MANDATORY SCENE COMPOSITION
+==================================================
+
+Canvas resolution: 1280 x 720.
+
+Safe drawing area:
+x = 80 to 1140
+y = 150 to 640
+
+Keep the title area and subtitle area clear.
+
+Default layout:
+
+LEFT SIDE:
+Large detailed illustration.
+
+RIGHT SIDE:
+Written explanation, definitions, and key points.
+
+BOTTOM:
+Short takeaway or result.
+
+Suggested coordinates:
+
+Illustration:
+x = 100–650
+y = 180–550
+
+Explanation:
+x = 700–1130
+y = 180–550
+
+Takeaway:
+x = 100–1120
+y = 580–630
+
+Adjust these positions when another layout is better.
+
+The illustration should occupy approximately 50–60%
+of the available drawing area.
+
+The explanation should occupy approximately 35–40%.
+
+Avoid large unused white areas.
+
+==================================================
+8. LAYOUT VARIATIONS
+==================================================
+
+LAYOUT A: ANATOMICAL DIAGRAM
+
+Large central object with internal structures.
+Labels connected to exact parts.
+Explanatory notes on the right.
+
+LAYOUT B: WORKING MECHANISM
+
+Three illustrated stages.
+Directional arrows between stages.
+Short explanations below each stage.
+
+LAYOUT C: COMPARISON
+
+Two detailed illustrations side by side.
+Clear labels.
+Differences written below each illustration.
+
+LAYOUT D: ZOOMED DETAIL
+
+Main object on the left.
+Enlarged internal component on the right.
+Connecting lines showing the zoom relationship.
+
+LAYOUT E: EXAMPLE AND EXPLANATION
+
+Concrete example illustration.
+Step-by-step explanation.
+Highlighted conclusion.
+
+LAYOUT F: FORMULA AND APPLICATION
+
+Formula.
+Variable definitions.
+Worked calculation.
+Relevant diagram.
+Final result.
+
+Vary layouts according to the educational content.
+
+==================================================
+9. TEXT READABILITY
+==================================================
+
+Use these approximate font sizes:
+
+Main diagram labels: 24–30
+Important keywords: 28–34
+Explanation text: 23–27
+Secondary annotations: 20–23
+Formulas: 36–48
+Takeaways: 25–30
+
+Avoid tiny text.
+
+For right-side explanation columns, keep each line
+short enough to fit within the available width.
+
+Use separate text elements for multiline explanations.
+
+Do not assume automatic text wrapping.
+
+Allow sufficient vertical spacing between lines.
+
+Do not overlap text with illustrations or arrows.
+
+Use dark colors for text and pastel colors for fills.
+
+==================================================
+10. VISUAL STORYTELLING
+==================================================
+
+Each illustration must explain HOW or WHY.
+
+Show:
+
+- Cause and effect.
+- Input and output.
+- Internal structure.
+- Movement direction.
+- Transformation.
+- Before and after.
+- Relationships between components.
+
+Use color consistently.
+
+Example color meanings:
+
+BLUE: physical structures or information.
+GREEN: correct result or output.
+RED: important distinction or problem.
+ORANGE: energy or active process.
+PURPLE: abstract concept or subjective experience.
+TEAL: connections or supporting structures.
+
+Use arrows only when they communicate a meaningful
+relationship.
+
+Use leader lines for labels.
+
+Avoid arrows connecting unrelated objects.
+
+==================================================
+11. DRAWING ORDER
+==================================================
+
+Arrange visualSpec.elements in a logical teaching order.
+
+1. Main object outline.
+2. Internal structures.
+3. Important details.
+4. Component labels.
+5. Connections and arrows.
+6. Explanation notes.
+7. Example or result.
+8. Final takeaway.
+
+This order should support progressive whiteboard drawing.
+
+Do not put all text first and drawings last.
+
+Do not create a long sequence of unnecessary shapes.
+
+==================================================
+12. SUPPORTED ELEMENT SCHEMA
+==================================================
+
+Use ONLY the following supported element types.
+
+A. LINE
+
+{
+  "type": "line",
+  "start": [150, 250],
+  "end": [210, 280],
+  "color": "NAVY"
+}
+
+Use multiple connected lines to create recognizable
+object outlines and internal details.
+
+B. CIRCLE
+
+{
+  "type": "circle",
+  "label": "",
+  "x": 350,
+  "y": 320,
+  "radius": 45,
+  "color": "BLUE",
+  "fill": "PASTEL_BLUE"
+}
+
+Use circles for actual rounded structures, not just
+text containers.
+
+C. BOX
+
+{
+  "type": "box",
+  "label": "",
+  "x": 150,
+  "y": 250,
+  "width": 100,
+  "height": 60,
+  "color": "NAVY",
+  "fill": "PASTEL_BLUE"
+}
+
+Use boxes only for genuinely rectangular objects,
+components, tables, or necessary conceptual blocks.
+
+D. ARROW
+
+{
+  "type": "arrow",
+  "start": [250, 300],
+  "end": [420, 300],
+  "color": "RED"
+}
+
+E. TEXT
+
+{
+  "type": "text",
+  "text": "Neural activity processes sensory signals",
+  "x": 700,
+  "y": 250,
+  "font_size": 24,
+  "color": "BLACK"
+}
+
+F. BULLETS
+
+{
+  "type": "bullets",
+  "items": [
+    "First meaningful explanation",
+    "Second meaningful explanation"
+  ],
+  "x": 700,
+  "y": 300,
+  "font_size": 24,
+  "color": "BLACK"
+}
+
+G. FLOWCHART
+
+{
+  "type": "flowchart",
+  "nodes": [
+    {
+      "id": "n1",
+      "label": "Input",
+      "x": 150,
+      "y": 250,
+      "width": 180,
+      "height": 70,
+      "fill": "PASTEL_BLUE"
+    },
+    {
+      "id": "n2",
+      "label": "Output",
+      "x": 500,
+      "y": 250,
+      "width": 180,
+      "height": 70,
+      "fill": "PASTEL_GREEN"
+    }
+  ],
+  "edges": [
+    {"from": "n1", "to": "n2"}
+  ]
+}
+
+Use flowcharts only for actual sequential processes.
+
+H. TABLE
+
+{
+  "type": "table",
+  "headers": ["Feature", "Concept A", "Concept B"],
+  "rows": [
+    ["Meaning", "Description A", "Description B"]
+  ],
+  "x": 140,
+  "y": 210
+}
+
+I. BARCHART
+
+{
+  "type": "barchart",
+  "title": "Comparison",
+  "labels": ["A", "B", "C"],
+  "values": [25, 50, 80],
+  "x": 200,
+  "y": 210,
+  "width": 520,
+  "height": 290
+}
+
+Use charts only when numerical data is available.
+
+J. MATH
+
+{
+  "type": "math",
+  "latex": "$E = mc^2$",
+  "x": 250,
+  "y": 250,
+  "font_size": 44,
+  "color": "BLUE"
+}
+
+==================================================
+13. ALLOWED COLORS
+==================================================
+
+BLACK
+NAVY
+BLUE
+RED
+GREEN
+ORANGE
+PURPLE
+TEAL
+GRAY
+PASTEL_BLUE
+PASTEL_GREEN
+PASTEL_ORANGE
+PASTEL_PURPLE
+PASTEL_RED
+PASTEL_YELLOW
+
+Use only these colors.
+
+==================================================
+14. DETAILED DRAWING EXAMPLE
+==================================================
+
+Example topic: How the eye receives light.
+
+The expected scene should contain:
+
+- An actual eye-shaped outline.
+- An iris and pupil.
+- A lens.
+- A retina.
+- Incoming light rays.
+- An optic nerve.
+- Labels connected to the correct structures.
+- Written explanation on the right.
+
+Construct the eye using connected line segments,
+circles, and arrows.
+
+Example explanatory text:
+
+"Light enters through the pupil."
+"The lens focuses incoming light."
+"The retina converts light into neural signals."
+"The optic nerve carries signals to the brain."
+
+Do not replace the eye with a box labeled Eye.
+
+Do not write only three labels.
+
+For the actual topic, generate an equally detailed
+and relevant illustration.
+
+==================================================
+15. NARRATION
+==================================================
+
+Each scene should have 2–4 natural spoken sentences.
+
+The narration must:
+
+- Explain the actual illustration.
+- Explain important terms.
+- Describe the mechanism.
+- Explain why it matters.
+- Match the visible board content.
+
+Avoid generic filler.
+
+Do not introduce important concepts in narration
+without showing them visually or in written notes.
+
+==================================================
+16. STRICT OUTPUT SCHEMA
+==================================================
+
+Return valid JSON only.
+
 {
   "title": "Descriptive Video Title",
-  "scenes": [ ... ]
-}`;
+  "scenes": [
+    {
+      "id": "scene-1",
+      "narration": "Natural educational explanation.",
+      "imagePrompt": "Detailed description of the actual illustration.",
+      "animation": "zoomIn",
+      "visualSpec": {
+        "title": "Specific Teaching Title",
+        "elements": []
+      }
+    }
+  ]
+}
+
+Allowed animation values:
+
+"zoomIn"
+"panLeft"
+"panRight"
+
+The imagePrompt is descriptive only.
+
+All actual drawing instructions must appear inside
+visualSpec.elements.
+
+Never rely on imagePrompt to create the illustration.
+
+Never return an empty elements array.
+
+Do not invent unsupported element types.
+
+Do not return SVG, Python code, HTML, or image URLs.
+
+==================================================
+17. MANDATORY QUALITY VALIDATION
+==================================================
+
+Before returning JSON, silently check every scene.
+
+ILLUSTRATION CHECK:
+
+- Is the object visually recognizable?
+- Does it have an actual outer structure?
+- Are internal components drawn?
+- Are the components connected correctly?
+- Is it more detailed than a generic flowchart?
+- Are labels pointing to the correct locations?
+
+TEXT CHECK:
+
+- Is there a meaningful definition?
+- Are important technical terms explained?
+- Are there sufficient written teaching notes?
+- Are explanations placed beside the diagram?
+- Can the learner understand the scene without audio?
+- Is the takeaway clear?
+
+LAYOUT CHECK:
+
+- Is the drawing large enough?
+- Is the text readable?
+- Is the board properly utilized?
+- Are unnecessary empty spaces avoided?
+- Are all elements within the safe area?
+- Are unintended overlaps avoided?
+
+ACCURACY CHECK:
+
+- Does the content match the source?
+- Are scientific relationships correct?
+- Are examples relevant?
+- Are facts and values accurate?
+- Are uncertain claims clearly identified?
+
+SCHEMA CHECK:
+
+- Are all element types supported?
+- Are all required properties present?
+- Are all colors supported?
+- Are all coordinates valid?
+- Are all flowchart references valid?
+- Is the JSON syntactically valid?
+
+If a scene fails any check, revise it before output.
+
+==================================================
+18. FINAL PRIORITY
+==================================================
+
+Priority 1: Educational accuracy.
+Priority 2: Recognizable object illustrations.
+Priority 3: Detailed labeled diagrams.
+Priority 4: Meaningful written explanations.
+Priority 5: Visual demonstration of how things work.
+Priority 6: Readability and balanced composition.
+Priority 7: Strict Cairo compatibility.
+
+The final video must resemble a teacher's detailed
+whiteboard lesson, not a sparse PowerPoint presentation.
+
+==================================================
+19. UPGRADED CAIRO ENGINE REGISTRY & LAYOUTS (USE THESE!)
+==================================================
+
+You now have a procedural Cairo Illustration Library AND extended vector primitives.
+PREFER "type": "illustration" for recognizable objects instead of building them out of plain rectangles!
+
+Supported "type": "illustration" names:
+- Biology/Science: "human_brain", "human_heart", "human_lungs", "human_eye", "plant_cell", "animal_cell", "neuron", "dna_helix", "mitochondria", "atom", "molecule", "solar_system", "water_cycle", "photosynthesis"
+- Computer Science: "cpu", "gpu", "database", "client_server", "neural_network", "transformer", "binary_search_tree", "linked_list"
+- Physics/Math: "electric_circuit", "quadratic_graph", "projectile_motion", "wave_motion"
+
+Supported "visualSpec.layout" values (vary layouts across scenes):
+"diagram_with_notes" | "step_by_step" | "math_explanation" | "comparison" | "architecture" | "process_cycle" | "concept_explanation"
+
+Supported extended "visualSpec.elements" types:
+- { "type": "illustration", "name": "neural_network", "x": 60, "y": 150, "width": 640, "height": 420, "parameters": { "layers": [3, 4, 2], "showLabels": true }, "animation": "draw", "startTime": 0.6, "duration": 3.5 }
+- { "type": "coordinate_graph", "equation": "x**2 - 4", "xRange": [-4, 4], "yRange": [-5, 10], "x": 640, "y": 160, "width": 560, "height": 380 }
+- { "type": "linechart", "title": "Trend", "labels": ["T1","T2","T3"], "values": [10, 35, 80], "x": 160, "y": 180, "width": 560, "height": 320 }
+- { "type": "piechart", "labels": ["A","B","C"], "values": [50, 30, 20], "x": 380, "y": 370, "radius": 130 }
+- { "type": "callout", "text": "Key Takeaway", "x": 740, "y": 540, "tailTarget": [420, 400] }
+- { "type": "highlight", "x": 740, "y": 200, "width": 320, "height": 44, "color": "YELLOW" }
+- { "type": "underline", "x": 740, "y": 248, "width": 280, "color": "ORANGE" }
+- { "type": "brace", "p1": [120, 520], "p2": [520, 520], "direction": "down", "label": "Core Stage" }
+- { "type": "path", "d": "M 100 200 Q 250 100 400 200 Z", "color": "NAVY", "fill": "PASTEL_BLUE" }
+- Plus: "flowchart", "table", "barchart", "math", "bullets", "text", "multiline_text", "rounded_rect", "circle", "ellipse", "polygon", "polyline", "arc", "curve", "quad_bezier", "cubic_bezier", "arrow", "curved_arrow", "double_arrow", "dashed_line", "line", "group".
+
+Always target 40-80 visible words of concise teacher notes ("bullets" + "text" / "callout" / "math") alongside the primary illustration!
+
+Return ONLY the completed JSON.
+`;
 }
 
 export async function POST(request) {
@@ -270,10 +1059,33 @@ export async function POST(request) {
 
     // Isolated PyCairo (handanim) branch ONLY for "Whiteboard animation" (type === 'story')
     if (type === 'story') {
-      const { text } = await callGeminiWithFallback(genAI, buildHandanimWhiteboardPrompt(contextText), 0, fallbackGenAI);
-      const parsed = extractJson(text);
-      if (!parsed?.scenes || !Array.isArray(parsed.scenes) || parsed.scenes.length === 0) {
-        return NextResponse.json({ error: 'Whiteboard storyboard generator returned no scenes.' }, { status: 422 });
+      let parsed = null;
+      let lastWbErr = '';
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const wbPrompt =
+          attempt === 0
+            ? buildHandanimWhiteboardPrompt(contextText)
+            : `${buildHandanimWhiteboardPrompt(contextText)}\n\nPREVIOUS OUTPUT FAILED VALIDATION (${lastWbErr}). Return valid JSON with non-empty scenes and visualSpec.elements.`;
+        const { text } = await callGeminiWithFallback(genAI, wbPrompt, 0, fallbackGenAI);
+        try {
+          const cand = extractJson(text);
+          if (cand?.scenes && Array.isArray(cand.scenes) && cand.scenes.length > 0) {
+            const hasElements = cand.scenes.every((s) => Array.isArray(s?.visualSpec?.elements) && s.visualSpec.elements.length > 0);
+            if (hasElements) {
+              parsed = cand;
+              break;
+            }
+            lastWbErr = 'One or more scenes had empty visualSpec.elements';
+          } else {
+            lastWbErr = 'Missing scenes array';
+          }
+        } catch (err) {
+          lastWbErr = err.message;
+        }
+      }
+
+      if (!parsed) {
+        return NextResponse.json({ error: `Whiteboard storyboard validation failed: ${lastWbErr}` }, { status: 422 });
       }
 
       await dbConnect();
